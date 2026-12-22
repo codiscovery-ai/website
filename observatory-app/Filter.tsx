@@ -242,7 +242,7 @@ export default function Filter({ leave }: { leave: () => void }) {
           <p>Which findings would you report?</p>
         </section>
         <section className="experiment">
-          <Backdrop detail />
+          {lite && <Backdrop detail />}
           <Machine
             frame={{
               points,

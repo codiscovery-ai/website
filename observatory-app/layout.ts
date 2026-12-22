@@ -1,5 +1,5 @@
 import type { Row } from "./science";
-// Coordinates on the two linen screens, in original art pixels. Keep a
+// Resting slots in the shared orthographic camera frame. Keep a
 // clear space around the magnified claim, including when all 300 pass.
 export const focus = { x: 762, y: 326, r: 49 };
 function screen(front: boolean) {

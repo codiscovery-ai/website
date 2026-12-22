@@ -1,3 +1,5 @@
+import { modelScale } from "./model";
+import { studio } from "./studio";
 import * as T from "three";
 import { focus, type Frame } from "./layout";
 
@@ -8,14 +10,13 @@ export function mount(
   pick: (id: number) => void,
   fail: () => void,
 ) {
-  const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
+  const { renderer, scene, camera, model, pose, fit } = studio();
+  pose(1);
   const canvas = renderer.domElement;
   canvas.addEventListener("webglcontextlost", fail);
   host.append(canvas);
-  const scene = new T.Scene(),
-    camera = new T.OrthographicCamera(0, 1122, 700, 0, 0.1, 1000);
-  camera.position.z = 500;
-  const geo = new T.SphereGeometry(1, 32, 20);
+  fit(host);
+  const geo = new T.SphereGeometry(1, 24, 16);
   const values = new T.InstancedBufferAttribute(new Float32Array(301 * 4), 4);
   geo.setAttribute("attributesForClaim", values);
   const mat = new T.ShaderMaterial({
@@ -27,7 +28,7 @@ export function mount(
  varying vec3 n;
  void main(){
  claim=attributesForClaim;
- n=normal;
+ n=normalMatrix*normal;
  gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
  }`,
     fragmentShader: `
@@ -62,9 +63,52 @@ export function mount(
   });
   const balls = new T.InstancedMesh(geo, mat, 301);
   balls.frustumCulled = false;
+  balls.renderOrder = 4;
   scene.add(balls);
-  const temp = new T.Object3D(),
-    current = Array.from({ length: 301 }, () => new T.Vector4());
+  // Convert the shared layout to hoop-local coordinates once per change.
+  // Positions then travel with their physical axle, even during retargeting.
+  model.filter.base.updateMatrixWorld(true);
+  const rayDirection = camera.getWorldDirection(new T.Vector3());
+  const planes = model.filter.screens.map((screen) => ({
+    inverse: screen.matrixWorld.clone().invert(),
+    normal: new T.Vector3(0, 0, 1).transformDirection(screen.matrixWorld),
+    center: screen.getWorldPosition(new T.Vector3()),
+    depth: screen.position.z,
+  }));
+  const temp = new T.Object3D();
+  const current = Array.from({ length: 301 }, () => new T.Vector4());
+  const radii = new Float32Array(301);
+  let origins = radii.slice();
+  const slots = current.map((v) => v.clone());
+  const sizes = radii.slice();
+  const ids = new Float32Array(301);
+  const truths = new Float32Array(301);
+  function place(frame: Frame) {
+    const pinned = frame.points.find((p) => p.c.id === frame.pin)!;
+    for (const { x, y, c, r, lit } of [
+      ...frame.points,
+      { ...pinned, ...focus },
+    ]) {
+      const main = r === focus.r,
+        i = main ? 300 : c.id - 1;
+      const plane = planes[main || c.inReport ? 1 : 0];
+      const pt = temp.position
+        .set(x / 561 - 1, 1 - y / 350, 0)
+        .unproject(camera);
+      const d =
+        (plane.center.clone().sub(pt).dot(plane.normal) +
+          (r * modelScale) / 222 +
+          0.008) /
+        rayDirection.dot(plane.normal);
+      pt.addScaledVector(rayDirection, d).applyMatrix4(plane.inverse);
+      const limit = 1.072 - r / 222;
+      const scale = Math.min(1, limit / Math.hypot(pt.x, pt.y));
+      slots[i].set(pt.x * scale, pt.y * scale, pt.z + plane.depth, lit);
+      sizes[i] = (r * modelScale) / 222;
+      ids[i] = Number(c.agent);
+      truths[i] = Number(!c.truth);
+    }
+  }
   let from = current.map((v) => v.clone()),
     frame: Frame,
     previous: Frame | undefined,
@@ -81,36 +125,26 @@ export function mount(
       ease(t),
     );
     mat.uniforms.reveal.value = frame.truth;
-    const pinned = frame.points.find((p) => p.c.id === frame.pin)!;
-    for (const { c, x, y, r, lit } of [
-      ...frame.points,
-      { ...pinned, ...focus },
-    ]) {
-      const main = r === focus.r,
-        i = main ? 300 : c.id - 1,
-        v = current[i],
-        a = from[i];
+    const motion = Math.sin(t * Math.PI) * (frame.fresh ? -1 : 1);
+    model.filter.crank.rotation.x = 0.31 + motion * 0.86;
+    model.filter.swivel.rotation.x = motion * 0.105;
+    model.filter.base.updateMatrixWorld(true);
+    for (let i = 0; i < 301; i++) {
       const f = ease(Math.min(1, Math.max(0, t * 1.24 - (i % 17) * 0.014)));
-      v.set(
-        T.MathUtils.lerp(a.x, x, f),
-        T.MathUtils.lerp(a.y, y, f),
-        T.MathUtils.lerp(a.z, r, f),
-        T.MathUtils.lerp(a.w, lit, ease(t)),
-      );
-      temp.position.set(
-        v.x,
-        700 - v.y + (Math.abs(x - a.x) > 120 ? Math.sin(f * Math.PI) * 35 : 0),
-        main ? 100 : 0,
-      );
-      temp.scale.setScalar(v.z);
+      const v = current[i].lerpVectors(from[i], slots[i], f);
+      radii[i] = T.MathUtils.lerp(origins[i], sizes[i], f);
+      temp.position
+        .set(v.x, v.y, v.z)
+        .applyMatrix4(model.filter.swivel.matrixWorld);
+      temp.scale.setScalar(radii[i]);
       temp.updateMatrix();
       balls.setMatrixAt(i, temp.matrix);
       values.setXYZW(
         i,
         v.w,
-        Number(c.agent),
-        Number(!c.truth),
-        main ? 2 : c.id === frame.pin ? -1 : 0,
+        ids[i],
+        truths[i],
+        i === 300 ? 2 : i === frame.pin - 1 ? -1 : 0,
       );
     }
     values.needsUpdate = balls.instanceMatrix.needsUpdate = true;
@@ -132,10 +166,13 @@ export function mount(
       if (replay && previous) {
         const saved = frame;
         frame = previous;
+        place(frame);
         elapsed = 840;
         draw();
         frame = saved;
       } else previous = frame;
+      origins = radii.slice();
+      place(next);
       from = current.map((v) => v.clone());
       startLight = mat.uniforms.cool.value;
       elapsed = frame ? 0 : 840;
@@ -147,8 +184,7 @@ export function mount(
     if (!frame.paused && elapsed < 840) raf = requestAnimationFrame(tick);
   }
   const observer = new ResizeObserver(() => {
-    renderer.setPixelRatio(Math.min(1.5, devicePixelRatio));
-    renderer.setSize(host.clientWidth, host.clientHeight);
+    fit(host);
     if (frame) draw();
   });
   observer.observe(host);
@@ -182,7 +218,8 @@ export function mount(
       geo.dispose();
       mat.dispose();
       balls.dispose();
-      renderer.dispose();
+      scene.remove(balls);
+      canvas.onclick = null;
       canvas.remove();
     },
   };

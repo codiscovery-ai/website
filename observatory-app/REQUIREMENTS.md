@@ -20,3 +20,7 @@ Development branch feature/observatory. Provide a remotely viewable private deve
 ## Design revision
 
 The supplied “Maple Observatory_ Filter, Prism, and Atlas.png” is the visual authority for both views. Preserve the rectangular maple platform, undulating wall, paired linen hoops, single orange crank, frosted prism and wood topography. Keep the wordmark, serif title and three plain bay names close to the original size and position. Frame the Filter close on the right with the return link, title and italic research subtitle at the upper left.
+
+## Web modeling revision
+
+Use the original project-root PNG as visual reference only. Generate the room and all instruments as three-dimensional geometry on the web. Preserve independent parts and pivots for future interactions. Both camera views use the same model. Posters and the lightweight fallback must be derived from this geometry.

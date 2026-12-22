@@ -30,6 +30,7 @@ for (const path of ["/", "/observatory/", "/observatory/filter/"]) {
     detail
       ? html
           .replace("The Observatory", "The Filter")
+          .replace("collection.webp", "instrument.webp")
           .replace(
             "Explore scientific discovery through working instruments.",
             "Which findings would you report? Explore Audited Discovery.",

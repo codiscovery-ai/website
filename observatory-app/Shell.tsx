@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Play,
+  Box,
 } from "lucide-react";
 import { Backdrop } from "./Backdrop";
 import { bays, paper } from "./catalog";
@@ -69,7 +70,30 @@ export function Shell({ path }: { path: string }) {
   const [route, setRoute] = useState(path),
     [sheet, open] = useState(""),
     [bay, show] = useState(0),
-    [zoom, setZoom] = useState(false);
+    [zoom, setZoom] = useState(false),
+    [orbit, orbitMode] = useState(false);
+  function changeView(value: boolean) {
+    orbitMode(value);
+    const url = new URL(location.href);
+    if (value) url.searchParams.set("view", "model");
+    else url.searchParams.delete("view");
+    history.replaceState(history.state, "", url);
+  }
+  useEffect(() => {
+    if (
+      !path.split("/")[2] &&
+      new URLSearchParams(location.search).get("view") === "model"
+    )
+      orbitMode(true);
+  }, [path]);
+  useEffect(() => {
+    if (!orbit || sheet) return;
+    function escape(e: KeyboardEvent) {
+      if (e.key === "Escape") changeView(false);
+    }
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, [orbit, sheet]);
   const active = bays.find((b) => b.slug && route.split("/")[2] === b.slug);
   const Instrument = active?.Instrument;
   const entry = useRef<HTMLAnchorElement>(null);
@@ -97,6 +121,7 @@ export function Shell({ path }: { path: string }) {
   function enter(slug: string) {
     if (zoom) return;
     open("");
+    changeView(false);
     setZoom(true);
     timer.current = window.setTimeout(
       () => {
@@ -129,10 +154,18 @@ export function Shell({ path }: { path: string }) {
       </Suspense>
     );
   return (
-    <main className={"room" + (zoom ? " zoom" : "")}>
+    <main className={"room" + (zoom ? " zoom" : "") + (orbit ? " orbit" : "")}>
       <header className="mast">
         <strong>CoDiscovery</strong>
         <nav>
+          <button
+            className="orbit-toggle"
+            aria-label={orbit ? "Return to collection" : "Rotate 3D model"}
+            title={orbit ? "Return to collection" : "Rotate 3D model"}
+            onClick={() => changeView(!orbit)}
+          >
+            {orbit ? <X /> : <Box />}
+          </button>
           <button
             onClick={() => open("Index")}
             aria-label="Index"
@@ -147,7 +180,7 @@ export function Shell({ path }: { path: string }) {
         className="stage"
         style={{ "--center": bays[bay].position + "%" } as React.CSSProperties}
       >
-        <Backdrop />
+        <Backdrop orbit={orbit} zoom={zoom} fail={() => changeView(false)} />
         {bays.map((b, i) => {
           const label = <span className="tag">{b.name}</span>;
           const style = { left: b.position + "%" };
@@ -186,6 +219,11 @@ export function Shell({ path }: { path: string }) {
           );
         })}
       </div>
+      {orbit && (
+        <div className="orbit-help">
+          Drag to rotate · Scroll or pinch to zoom
+        </div>
+      )}
       <nav className="mobile">
         <button onClick={() => show((bay + 2) % 3)}>
           <ChevronLeft /> Previous
