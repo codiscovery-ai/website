@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { Frame } from "./layout";
+import { focus, type Frame } from "./layout";
 import type { mount } from "./three";
 export function Machine({
   frame,
@@ -39,95 +39,53 @@ export function Machine({
   }, [lite]);
   useEffect(() => api.current?.update(frame), [frame]);
   const pin = frame.points.find((p) => p.c.id === frame.pin)!;
-  const color = frame.fresh ? "#1680ac" : "#db7400";
+  const color = frame.fresh ? "#497e92" : "#db7a1b";
   return (
     <div className="machine" ref={host}>
       {(!ready || lite) && (
-        <svg viewBox="-520 -220 1040 440" className="simple">
+        <svg viewBox="0 0 1122 700" className="simple">
           <defs>
-            <radialGradient id="ball" cx=".32" cy=".2" r=".8">
+            <radialGradient id="ball" cx=".33" cy=".23" r=".77">
               <stop stopColor="white" />
-              <stop offset=".5" stopColor={color} />
-              <stop offset="1" stopColor="#613715" />
+              <stop offset=".53" stopColor={color} />
+              <stop offset=".88" stopColor="#674122" />
+              <stop offset="1" stopColor="#fff3d7" />
             </radialGradient>
           </defs>
-          {[-332, 332].map((x) => (
-            <rect
-              key={x}
-              x={x - 157}
-              y="-126"
-              width="314"
-              height="300"
-              rx="32"
-              fill="#ecc79c"
-              stroke="#aa793e"
-              strokeWidth="5"
-            />
-          ))}
-          <circle
-            cy="-16"
-            r="144"
-            fill="#ffeacc"
-            stroke="#b08245"
-            strokeWidth="9"
-          />
-          <ellipse
-            cy="-16"
-            rx="77"
-            ry="141"
-            stroke="#a97d43"
-            strokeWidth="7"
-            fill="none"
-            transform={"rotate(" + (frame.fresh ? 35 : -35) + ")"}
-          />
-          {frame.points.map(({ c, x, z, r, lit }) => (
-            <g
-              key={c.id}
-              transform={"translate(" + x * 100 + "," + (z * 59 + 24) + ")"}
-              onClick={() => pick(c.id)}
-            >
-              <circle
-                r={r * 88}
-                fill={frame.pin === c.id ? "none" : "url(#ball)"}
-                fillOpacity={0.17 + lit * 0.83}
-                stroke={
-                  frame.pin === c.id ? "#c23e12" : c.agent ? "white" : "#765436"
-                }
-              />
-              {frame.truth && (
-                <circle
-                  r={r * 40}
-                  stroke="#312311"
-                  fill={c.truth ? "black" : "white"}
-                />
-              )}
-            </g>
-          ))}
-          <g onClick={() => pick(frame.pin)}>
-            <circle
-              cy="-16"
-              r="87"
-              fill="url(#ball)"
-              opacity={0.16 + pin.lit * 0.84}
-              stroke={pin.c.agent ? "white" : color}
-              strokeWidth="5"
-            />
-            <path
-              d="M-67 17 Q0 20 67 -56"
-              fill="none"
-              stroke={color}
-              strokeWidth="6"
-            />
-            {frame.truth && (
-              <circle
-                cy="-16"
-                r="16"
-                fill={pin.c.truth ? "black" : "white"}
-                stroke="black"
-                strokeWidth="4"
-              />
-            )}
-          </g>
+          {[...frame.points, { ...pin, ...focus }].map(
+            ({ c, x, y, r, lit }, index) => {
+              const main = index === 300;
+              return (
+                <g
+                  key={main ? "focus" : c.id}
+                  style={{ transform: "translate(" + x + "px," + y + "px)" }}
+                  onClick={() => pick(c.id)}
+                >
+                  <circle
+                    r={r}
+                    fill={!main && frame.pin === c.id ? "none" : "url(#ball)"}
+                    fillOpacity={0.18 + lit * 0.78}
+                    stroke={c.agent ? "white" : "#8c694a"}
+                  />
+                  {main && (
+                    <path
+                      d="M-31 16 Q-8 18 3 0 T31 -16"
+                      fill="none"
+                      stroke={lit > 0.5 ? "#fffad4" : color}
+                      strokeWidth="2"
+                    />
+                  )}
+                  {frame.truth && (
+                    <circle
+                      r={r * 0.38}
+                      stroke="#312311"
+                      fill={c.truth ? "black" : "white"}
+                    />
+                  )}
+                </g>
+              );
+            },
+          )}
         </svg>
       )}
     </div>

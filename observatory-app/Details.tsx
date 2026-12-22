@@ -118,9 +118,10 @@ export function Details({ s, result: r, pick }: Props) {
     <>
       <h3>One light, one sample</h3>
       <p>
-        Each bead is one prediction. A smaller one-sided p-value makes it
-        brighter. The white rim tracks the agent’s original top 60. Tap a bead
-        to see its paired differences.
+        The back screen holds omitted claims. The front screen holds the report.
+        Turn the orange crank to switch samples. Each bead is one prediction. A
+        smaller one-sided p-value makes it brighter. The white rim tracks the
+        agent’s original top 60. Tap a bead to see its paired differences.
       </p>
       <p>
         The agent chose the largest z-score from 24 trials per slot. Each slot

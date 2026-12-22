@@ -12,4 +12,4 @@ The source is illustrative simulation v1. Demo-01 maps to seed 1. Other run IDs 
 
 ## Assets
 
-Original generated room poster in public/room.webp. Procedural Three.js geometry and wood texture in three.ts, SVG lightweight renderer in Machine.tsx. System serif and sans fonts. React and Three.js use the MIT license. Lucide icons use ISC with MIT-derived Feather icons. Package versions and license identifiers are locked in package-lock.json. No Blender source or external model files are used in this prototype.
+The supplied Maple Observatory PNG is used unchanged in public/maple.png. Backdrop.tsx frames its two views behind live text. The orange crank switches samples. layout.ts places claims on the screens in a 1122 × 700 coordinate system. three.ts renders the moving glass beads and Machine.tsx provides the SVG equivalent. System serif and sans fonts. React and Three.js use the MIT license. Lucide icons use ISC with MIT-derived Feather icons. Package versions and license identifiers are locked in package-lock.json. No Blender source or external model files are used in this prototype.

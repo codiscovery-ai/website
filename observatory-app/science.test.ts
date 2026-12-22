@@ -53,3 +53,18 @@ test("seed and URL", () => {
   assert.deepEqual(read(encode(initial)), initial);
   assert.equal(read("?v=2"), null);
 });
+
+import { slots } from "./layout.ts";
+test("both linen screens can place the full frozen batch without losing IDs", () => {
+  const r = audit(batch, initial);
+  for (const inReport of [false, true]) {
+    const positions = slots(
+      r.rows.map((c) => ({ ...c, inReport })),
+      false,
+    );
+    assert.equal(new Set(positions.map((p) => [p.x, p.y].join(","))).size, 300);
+    assert.ok(
+      positions.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y)),
+    );
+  }
+});

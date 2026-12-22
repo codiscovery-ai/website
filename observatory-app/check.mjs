@@ -17,6 +17,7 @@ try {
     await r.fulfill({ path: "dist" + path }).catch(() => r.abort());
   });
   for (const [width, height] of [
+    [1122, 700],
     [1440, 900],
     [360, 640],
     [390, 844],
@@ -35,6 +36,10 @@ try {
     await p.waitForSelector(".machine");
     await p.waitForTimeout(900);
     await shot("filter");
+    await p.getByRole("button", { name: "Switch evidence" }).click();
+    assert.match(p.url(), /light=fresh/);
+    await p.getByRole("button", { name: "Switch evidence" }).click();
+    assert.match(p.url(), /light=explore/);
     await p.getByText("Fresh data", { exact: true }).focus();
     await p.keyboard.press("Space");
     await p.getByText("Control FDR", { exact: true }).click();

@@ -1,8 +1,8 @@
 import * as T from "three";
-import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import type { Frame } from "./layout";
+import { focus, type Frame } from "./layout";
 
+// Real spheres in an orthographic camera aligned to the supplied model.
+// The radial shell, selection rim, filament and core use one draw call.
 export function mount(
   host: HTMLElement,
   pick: (id: number) => void,
@@ -13,273 +13,138 @@ export function mount(
   canvas.addEventListener("webglcontextlost", fail);
   host.append(canvas);
   const scene = new T.Scene(),
-    camera = new T.OrthographicCamera(-5.63, 5.63, 2.385, -2.385, 0.1, 60);
-  camera.position.set(0, 11, 16);
-  camera.lookAt(0, 0.71, 0);
-  const gen = new T.PMREMGenerator(renderer),
-    room = new RoomEnvironment(),
-    env = gen.fromScene(room, 0.04);
-  scene.environment = env.texture;
-  scene.environmentIntensity = 0.49;
-  room.dispose();
-  gen.dispose();
-  const daylight = new T.DirectionalLight(0xffefda, 1.85);
-  daylight.position.set(-5, 8, 4);
-  scene.add(daylight);
-  const metal = new T.MeshStandardMaterial({
-    color: 0xe3ac60,
-    metalness: 0.94,
-    roughness: 0.24,
-  });
-  const texture = document.createElement("canvas");
-  texture.width = texture.height = 512;
-  const ctx = texture.getContext("2d")!;
-  ctx.fillStyle = "#e4b477";
-  ctx.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 1600; i++) {
-    ctx.strokeStyle = i % 2 ? "#ffeed119" : "#6b341110";
-    ctx.beginPath();
-    const y = Math.random() * 512;
-    ctx.moveTo(0, y);
-    ctx.bezierCurveTo(
-      170,
-      y + 8 * Math.sin(y),
-      360,
-      y - 5,
-      512,
-      y + Math.random() * 6,
-    );
-    ctx.stroke();
-  }
-  const grain = new T.CanvasTexture(texture);
-  grain.colorSpace = T.SRGBColorSpace;
-  const wood = new T.MeshStandardMaterial({ map: grain, roughness: 0.58 });
-  const dark = new T.MeshStandardMaterial({ color: 0x926138 });
-  const red = new T.MeshStandardMaterial({ color: 0xcd3710 });
-  function part(g: T.BufferGeometry, m: T.Material, x = 0, y = 0, z = 0) {
-    const mesh = new T.Mesh(g, m);
-    mesh.position.set(x, y, z);
-    scene.add(mesh);
-    return mesh;
-  }
-  for (const x of [-3.32, 3.32]) {
-    part(new RoundedBoxGeometry(3.19, 0.46, 4.91, 5, 0.19), wood, x, -0.2);
-    part(new RoundedBoxGeometry(2.99, 0.14, 4.68, 4, 0.07), metal, x, 0);
-    part(new RoundedBoxGeometry(2.89, 0.14, 4.57, 4, 0.07), dark, x, 0.018);
-  }
-  for (const [r, y, h, m] of [
-    [1.89, -0.26, 0.37, wood],
-    [1.73, -0.04, 0.12, metal],
-    [1.56, 0.12, 0.26, wood],
-    [1.1, 0.27, 0.06, metal],
-    [0.85, 0.33, 0.1, dark],
-  ] as const)
-    part(new T.CylinderGeometry(r, r, h, 96), m, 0, y);
-  const center = new T.Vector3(0, 1.82, 0);
-  const pivot = part(
-    new T.TorusGeometry(1.45, 0.064, 16, 112),
-    metal,
-    0,
-    center.y,
-  );
-  pivot.rotation.x = -0.28;
-  const inner = part(
-    new T.TorusGeometry(1.31, 0.051, 16, 104),
-    metal,
-    0,
-    center.y,
-  );
-  inner.rotation.z = 0.45;
-  for (const x of [-1.56, 1.56]) {
-    part(new T.CylinderGeometry(0.05, 0.085, 1.68, 24), metal, x, 0.96);
-    part(
-      new T.CylinderGeometry(0.15, 0.15, 0.3, 32),
-      metal,
-      x,
-      1.82,
-    ).rotation.z = Math.PI / 2;
-  }
-  part(
-    new T.CylinderGeometry(0.053, 0.06, 0.54),
-    metal,
-    0.61,
-    0.31,
-    1.31,
-  ).rotation.x = 1;
-  part(new T.SphereGeometry(0.125, 24, 16), red, 0.61, 0.45, 1.54);
-  const orbMat = new T.MeshPhysicalMaterial({
+    camera = new T.OrthographicCamera(0, 1122, 700, 0, 0.1, 1000);
+  camera.position.z = 500;
+  const geo = new T.SphereGeometry(1, 32, 20);
+  const values = new T.InstancedBufferAttribute(new Float32Array(301 * 4), 4);
+  geo.setAttribute("attributesForClaim", values);
+  const mat = new T.ShaderMaterial({
     transparent: true,
-    opacity: 0.75,
-    roughness: 0.12,
-    clearcoat: 1,
-    depthWrite: false,
+    uniforms: { cool: { value: 0 }, reveal: { value: false } },
+    vertexShader: `
+ attribute vec4 attributesForClaim;
+ varying vec4 claim;
+ varying vec3 n;
+ void main(){
+ claim=attributesForClaim;
+ n=normal;
+ gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
+ }`,
+    fragmentShader: `
+ varying vec3 n;
+ varying vec4 claim;
+ uniform float cool;
+ uniform bool reveal;
+ void main(){
+ vec3 v=normalize(n);
+ float r=length(v.xy);
+ float p=claim.x;
+ float rim=smoothstep(.87,.99,r);
+ vec3 tint=mix(vec3(.98,.57,.15),vec3(.33,.73,.89),cool);
+ float shine=pow(max(0.,dot(v,normalize(vec3(-.42,.55,.75)))),60.);
+ float bounce=pow(max(0.,dot(v,normalize(vec3(.4,-.66,.63)))),16.);
+ vec3 rgb=mix(vec3(.45,.35,.27),tint,p);
+ rgb=mix(rgb,vec3(1.,.96,.86),.45*(1.-r)+shine+.65*bounce);
+ rgb*=1.-.46*smoothstep(.55,.89,r);
+ rgb=mix(rgb,vec3(1.,.96,.86),rim*(.48+.52*claim.y));
+ float alpha=max(.17+.69*p,.73*rim+shine+bounce);
+ if(claim.w>1.5){
+ float curve=v.y-.31*sin(3.6*v.x);
+ float wire=1.-smoothstep(.006,.036,abs(curve));
+ wire*=1.-smoothstep(.66,.82,r);
+ rgb=mix(rgb,mix(vec3(.21,.31,.35),vec3(1.,1.,.92),p),wire);
+ alpha=max(alpha,wire);
+ }
+ if(reveal && r<.39){rgb=vec3((claim.z>.5 && r<.28)?.98:.1);alpha=1.;}
+ if(claim.w<-.5)alpha=rim;
+ gl_FragColor=vec4(rgb,alpha);
+ }`,
   });
-  const orb = part(new T.SphereGeometry(0.91, 64, 48), orbMat, 0, center.y);
-  const rim = part(
-    new T.TorusGeometry(0.914, 0.018, 10, 100),
-    new T.MeshBasicMaterial({ color: 0xfff9df }),
-    0,
-    center.y,
-  );
-  rim.quaternion.copy(camera.quaternion);
-  const wire = new T.MeshBasicMaterial({ depthTest: false });
-  const filament = part(
-    new T.TubeGeometry(
-      new T.CatmullRomCurve3([
-        new T.Vector3(-0.76, -0.37, 0),
-        new T.Vector3(-0.22, -0.24, 0.14),
-        new T.Vector3(0.21, 0.16, 0),
-        new T.Vector3(0.72, 0.41, -0.08),
-      ]),
-      32,
-      0.023,
-      8,
-      false,
-    ),
-    wire,
-    0,
-    center.y,
-  );
-  filament.renderOrder = 3;
-  wire.transparent = true;
-  const point = new T.PointLight(0xff9c19, 4, 4);
-  point.position.copy(center);
-  scene.add(point);
+  const balls = new T.InstancedMesh(geo, mat, 301);
+  balls.frustumCulled = false;
+  scene.add(balls);
   const temp = new T.Object3D(),
-    color = new T.Color(),
-    warm = new T.Color(0xff990b),
-    cool = new T.Color(0x61ccff);
-  function instances(g: T.BufferGeometry, m: T.Material) {
-    const mesh = new T.InstancedMesh(g, m, 300);
-    mesh.frustumCulled = false;
-    scene.add(mesh);
-    return mesh;
-  }
-  const balls = instances(
-    new T.SphereGeometry(1, 14, 10),
-    new T.MeshStandardMaterial({ roughness: 0.16, metalness: 0.28 }),
-  );
-  const rings = instances(
-    new T.TorusGeometry(1, 0.076, 5, 16),
-    new T.MeshBasicMaterial({ color: 0xfff6dc }),
-  );
-  const cores = instances(
-    new T.CircleGeometry(0.41, 12),
-    new T.MeshBasicMaterial({ depthTest: false }),
-  );
-  const outlines = instances(
-    new T.TorusGeometry(0.41, 0.07, 4, 12),
-    new T.MeshBasicMaterial({ color: 0x19120f }),
-  );
-  const current = Array.from({ length: 300 }, () => new T.Vector4(0, 0, 0, 0));
-  let start = current.map((v) => v.clone()),
+    current = Array.from({ length: 301 }, () => new T.Vector4());
+  let from = current.map((v) => v.clone()),
     frame: Frame,
-    prior: Frame | undefined,
+    previous: Frame | undefined,
     raf = 0,
     elapsed = 0,
     last = 0,
-    angle = 0,
-    fromAngle = 0;
-  const light = warm.clone(),
-    fromLight = warm.clone();
+    startLight = 0;
   function draw() {
-    const t = Math.min(1, elapsed / 850),
+    const t = Math.min(1, elapsed / 840),
       ease = (v: number) => v * v * (3 - 2 * v);
-    light.lerpColors(fromLight, frame.fresh ? cool : warm, ease(t));
-    angle = T.MathUtils.lerp(fromAngle, frame.fresh ? -0.85 : 0.85, ease(t));
-    inner.rotation.y = angle;
-    cores.visible = outlines.visible = frame.truth;
-    for (const { c, x, z, r, lit } of frame.points) {
-      const i = c.id - 1,
+    mat.uniforms.cool.value = T.MathUtils.lerp(
+      startLight,
+      Number(frame.fresh),
+      ease(t),
+    );
+    mat.uniforms.reveal.value = frame.truth;
+    const pinned = frame.points.find((p) => p.c.id === frame.pin)!;
+    for (const { c, x, y, r, lit } of [
+      ...frame.points,
+      { ...pinned, ...focus },
+    ]) {
+      const main = r === focus.r,
+        i = main ? 300 : c.id - 1,
         v = current[i],
-        a = start[i],
-        pin = c.id === frame.pin;
+        a = from[i];
       const f = ease(Math.min(1, Math.max(0, t * 1.24 - (i % 17) * 0.014)));
       v.set(
         T.MathUtils.lerp(a.x, x, f),
-        T.MathUtils.lerp(a.y, z, f),
+        T.MathUtils.lerp(a.y, y, f),
         T.MathUtils.lerp(a.z, r, f),
         T.MathUtils.lerp(a.w, lit, ease(t)),
       );
-      const moving = Math.abs(x - a.x) > 0.1 || Math.abs(z - a.y) > 0.1;
       temp.position.set(
         v.x,
-        0.1 + v.z + (moving ? Math.sin(f * Math.PI) * 0.48 : 0),
-        v.y,
+        700 - v.y + (Math.abs(x - a.x) > 120 ? Math.sin(f * Math.PI) * 35 : 0),
+        main ? 100 : 0,
       );
-      temp.quaternion.copy(camera.quaternion);
-      const place = (mesh: T.InstancedMesh, scale: number) => {
-        temp.scale.setScalar(scale);
-        temp.updateMatrix();
-        mesh.setMatrixAt(i, temp.matrix);
-      };
-      place(balls, pin ? 0 : v.z);
-      balls.setColorAt(
+      temp.scale.setScalar(v.z);
+      temp.updateMatrix();
+      balls.setMatrixAt(i, temp.matrix);
+      values.setXYZW(
         i,
-        color
-          .set(0x665444)
-          .lerp(light, v.w)
-          .lerp(new T.Color(0xffffff), 0.18 * v.w),
+        v.w,
+        Number(c.agent),
+        Number(!c.truth),
+        main ? 2 : c.id === frame.pin ? -1 : 0,
       );
-      place(rings, c.agent || pin ? v.z : 0);
-      if (pin) {
-        orbMat.color.copy(light);
-        orbMat.opacity = 0.19 + 0.68 * v.w;
-        orbMat.emissive.copy(light).multiplyScalar(0.56 * v.w);
-        wire.color.copy(light).lerp(new T.Color(0xfffbda), v.w);
-        rim.visible = c.agent;
-        point.color.copy(light);
-        point.intensity = v.w * 3.4;
-        filament.rotation.z = ((c.id % 9) - 4) * 0.06;
-        temp.position.copy(center);
-      }
-      if (frame.truth) {
-        const size = pin ? 0.39 : v.z;
-        temp.translateZ(pin ? 0.97 : v.z * 1.02);
-        place(cores, size);
-        place(outlines, size);
-        cores.setColorAt(i, color.set(c.truth ? 0x19120f : 0xffffff));
-      }
     }
-    for (const mesh of [balls, rings, cores, outlines]) {
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    }
+    values.needsUpdate = balls.instanceMatrix.needsUpdate = true;
     renderer.render(scene, camera);
   }
   function tick(now: number) {
     elapsed += Math.min(60, now - last);
     last = now;
     draw();
-    if (elapsed < 850 && !document.hidden) raf = requestAnimationFrame(tick);
+    if (elapsed < 840 && !document.hidden) raf = requestAnimationFrame(tick);
   }
   function update(next: Frame) {
     cancelAnimationFrame(raf);
-    const replay = frame && next.replay !== frame.replay;
-    const skip = frame && next.skip !== frame.skip;
-    if (!frame || frame.points !== next.points || replay) {
-      if (replay && prior) {
+    const replay = frame && next.replay !== frame.replay,
+      skip = frame && next.skip !== frame.skip;
+    const changed =
+      !frame || frame.points !== next.points || frame.pin !== next.pin;
+    if (changed || replay) {
+      if (replay && previous) {
         const saved = frame;
-        frame = prior;
-        elapsed = 850;
+        frame = previous;
+        elapsed = 840;
         draw();
         frame = saved;
-      } else prior = frame;
-      start = current.map((v) => v.clone());
-      fromLight.copy(light);
-      fromAngle = angle;
-      elapsed = frame ? 0 : 850;
+      } else previous = frame;
+      from = current.map((v) => v.clone());
+      startLight = mat.uniforms.cool.value;
+      elapsed = frame ? 0 : 840;
     }
     frame = next;
-    if (
-      frame.reduced ||
-      skip ||
-      (frame.paused && prior && frame.points !== prior.points && elapsed === 0)
-    )
-      elapsed = 850;
+    if (frame.reduced || skip || (changed && frame.paused)) elapsed = 840;
     last = performance.now();
     draw();
-    if (!frame.paused && elapsed < 850) raf = requestAnimationFrame(tick);
+    if (!frame.paused && elapsed < 840) raf = requestAnimationFrame(tick);
   }
   const observer = new ResizeObserver(() => {
     renderer.setPixelRatio(Math.min(1.5, devicePixelRatio));
@@ -297,11 +162,11 @@ export function mount(
       ),
       camera,
     );
-    const hit = ray.intersectObjects([orb, balls, rings])[0];
-    if (hit) pick(hit.instanceId == null ? frame.pin : hit.instanceId + 1);
+    const id = ray.intersectObject(balls)[0]?.instanceId;
+    if (id !== undefined) pick(id === 300 ? frame.pin : id + 1);
   };
   const resume = () => {
-    if (!document.hidden && !frame.paused && elapsed < 850) {
+    if (!document.hidden && !frame.paused && elapsed < 840) {
       cancelAnimationFrame(raf);
       last = performance.now();
       raf = requestAnimationFrame(tick);
@@ -314,15 +179,9 @@ export function mount(
       cancelAnimationFrame(raf);
       observer.disconnect();
       document.removeEventListener("visibilitychange", resume);
-      scene.traverse((o) => {
-        if (o instanceof T.Mesh) {
-          o.geometry.dispose();
-          o.material.dispose();
-          if (o instanceof T.InstancedMesh) o.dispose();
-        }
-      });
-      grain.dispose();
-      env.dispose();
+      geo.dispose();
+      mat.dispose();
+      balls.dispose();
       renderer.dispose();
       canvas.remove();
     },

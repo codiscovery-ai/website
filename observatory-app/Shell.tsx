@@ -7,8 +7,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Play,
-  Orbit,
 } from "lucide-react";
+import { Backdrop } from "./Backdrop";
 import { bays, paper } from "./catalog";
 export function Sheet({
   title,
@@ -52,10 +52,9 @@ export function Poster() {
       <h1>The Filter</h1>
       <em>Audited Discovery</em>
       <p>{bays[0].question}</p>
-      <img
-        src="/room.webp"
-        alt="A glass sphere suspended between brass hoops beside a prism and a layered atlas."
-      />
+      <div className="poster-art">
+        <Backdrop detail />
+      </div>
       <p>
         Compare 300 claims on exploratory and independent samples. Test each
         separately or apply the Benjamini–Yekutieli rule to the collection.
@@ -132,18 +131,14 @@ export function Shell({ path }: { path: string }) {
   return (
     <main className={"room" + (zoom ? " zoom" : "")}>
       <header className="mast">
-        <strong>
-          <Orbit />
-          CoDiscovery
-        </strong>
+        <strong>CoDiscovery</strong>
         <nav>
-          <button onClick={() => open("Index")}>
+          <button
+            onClick={() => open("Index")}
+            aria-label="Index"
+            title="Index"
+          >
             <List />
-            Index
-          </button>
-          <button onClick={() => open("About")}>
-            <Info />
-            About
           </button>
         </nav>
       </header>
@@ -152,26 +147,9 @@ export function Shell({ path }: { path: string }) {
         className="stage"
         style={{ "--center": bays[bay].position + "%" } as React.CSSProperties}
       >
-        <img
-          src="/room.webp"
-          alt="A miniature maple observatory with a brass armillary, a crystal prism and a layered glass mountain."
-        />
+        <Backdrop />
         {bays.map((b, i) => {
-          const label = (
-            <span className="tag">
-              <span>
-                {b.name}
-                {b.slug ? (
-                  <i>
-                    <Play fill="currentColor" />
-                  </i>
-                ) : b.href ? (
-                  <ArrowUpRight />
-                ) : null}
-              </span>
-              <em>{b.title}</em>
-            </span>
-          );
+          const label = <span className="tag">{b.name}</span>;
           const style = { left: b.position + "%" };
           return b.href ? (
             <a
@@ -181,6 +159,7 @@ export function Shell({ path }: { path: string }) {
                 (bay === i ? "current " : "") +
                 (b.slug ? "live" : "paper")
               }
+              title={b.slug ? b.title : b.title + " paper"}
               ref={b.slug ? entry : null}
               href={b.slug ? "/observatory/" + b.slug + "/" : b.href}
               style={style}
@@ -198,6 +177,7 @@ export function Shell({ path }: { path: string }) {
           ) : (
             <div
               key={i}
+              title="In development"
               className={"bay future " + (bay === i ? "current" : "")}
               style={style}
             >
@@ -219,6 +199,9 @@ export function Shell({ path }: { path: string }) {
         <Sheet title={sheet} close={() => open("")}>
           {sheet === "Index" ? (
             <>
+              <button className="line" onClick={() => open("About")}>
+                <Info /> About the Observatory
+              </button>
               <h3>Instruments</h3>
               {bays
                 .filter((b) => b.slug)

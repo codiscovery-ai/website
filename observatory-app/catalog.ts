@@ -7,14 +7,14 @@ export const bays = [
     slug: "filter",
     question: "Which findings would you report?",
     href: paper,
-    position: 21,
+    position: 19.7,
     Instrument: lazy(() => import("./Filter")),
   },
   {
     name: "The Prism",
     title: "Contrastive Discovery",
     href: "/contrastive-discovery/",
-    position: 51.5,
+    position: 49.6,
   },
-  { name: "The Atlas", title: "In development", position: 81 },
+  { name: "The Atlas", title: "In development", position: 77.1 },
 ];

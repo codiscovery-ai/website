@@ -1,3 +1,4 @@
+import { Backdrop } from "./Backdrop";
 import { useState, useMemo, useEffect, useRef, useReducer } from "react";
 import {
   ArrowLeft,
@@ -66,7 +67,8 @@ export default function Filter({ leave }: { leave: () => void }) {
   const pin = rows.find((c) => c.id === s.pin)!;
   const first = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    first.current?.focus({ preventScroll: true });
+    if (document.activeElement?.matches(":focus-visible"))
+      first.current?.focus({ preventScroll: true });
     const update = () => reduce(motion.matches);
     motion.addEventListener("change", update);
     return () => motion.removeEventListener("change", update);
@@ -212,40 +214,13 @@ export default function Filter({ leave }: { leave: () => void }) {
         <button ref={first} onClick={leave}>
           <ArrowLeft /> Observatory
         </button>
-        <nav>
-          <button
-            title={paused ? "Resume" : "Pause"}
-            aria-label={paused ? "Resume" : "Pause"}
-            onClick={() => pause(!paused)}
-          >
-            {paused ? <Play /> : <Pause />}
-          </button>
-          <button title="Replay" aria-label="Replay" onClick={playback}>
-            <RotateCcw />
-          </button>
-          <button
-            title="Skip motion"
-            aria-label="Skip motion"
-            onClick={() => settle((v) => v + 1)}
-          >
-            <SkipForward />
-          </button>
-          <button
-            title={lite ? "Use 3D" : "Lightweight view"}
-            aria-label={lite ? "Use 3D" : "Lightweight view"}
-            onClick={() => {
-              sessionStorage.setItem("lite", String(!lite));
-              setLite(!lite);
-            }}
-          >
-            <Box />
-            <span>{lite ? "Use 3D" : "Lightweight view"}</span>
-          </button>
-          <button aria-label="Share this view" onClick={share}>
-            <Share2 />
-            <span>Share this view</span>
-          </button>
-        </nav>
+        <button
+          title={paused ? "Resume" : "Pause"}
+          aria-label={paused ? "Resume" : "Pause"}
+          onClick={() => pause(!paused)}
+        >
+          {paused ? <Play /> : <Pause />}
+        </button>
       </header>
       {notice && (
         <div role="status" className="notice">
@@ -267,6 +242,7 @@ export default function Filter({ leave }: { leave: () => void }) {
           <p>Which findings would you report?</p>
         </section>
         <section className="experiment">
+          <Backdrop detail />
           <Machine
             frame={{
               points,
@@ -285,36 +261,31 @@ export default function Filter({ leave }: { leave: () => void }) {
             }}
             pick={pick}
           />
-          <div className="captions">
-            <button
-              onClick={() => {
-                search("omitted");
-                open("Claims");
-              }}
-            >
-              Omitted · {300 - n}
-            </button>
-            <button className="inspect" onClick={() => pick(s.pin)}>
-              <Search />
-              Claim {idText(s.pin)}
-            </button>
-            <button
-              onClick={() => {
-                search("reported");
-                open("Claims");
-              }}
-            >
-              Report · {n}
-            </button>
-          </div>
-          <p className="hint">
+          <button
+            className="crank"
+            aria-label="Switch evidence"
+            title="Switch evidence"
+            onClick={() =>
+              configure({ light: s.light === "fresh" ? "explore" : "fresh" })
+            }
+          />
+          <button
+            className="glass"
+            aria-label={"Inspect claim " + idText(s.pin)}
+            onClick={() => pick(s.pin)}
+          />
+        </section>
+        <section className="panel">
+          {controls}
+          <button className="hint inspect" onClick={() => pick(s.pin)}>
+            Claim {idText(s.pin)} ·{" "}
             {s.light === "explore"
-              ? "Try fresh data"
+              ? "Exploration"
               : pin.fresh.p > pin.explore.p
                 ? "Weaker evidence on fresh data"
                 : "Stronger evidence on fresh data"}{" "}
             · p = {pText(pin.p)}
-          </p>
+          </button>
           {byRank && (
             <div className="rail">
               <div>
@@ -334,13 +305,63 @@ export default function Filter({ leave }: { leave: () => void }) {
               )}
             </div>
           )}
-        </section>
-        <section className="panel">
           {summary}
-          {controls}
         </section>
       </div>
       <footer>
+        <div className="tools">
+          {" "}
+          <div className="captions">
+            <button
+              onClick={() => {
+                search("omitted");
+                open("Claims");
+              }}
+            >
+              Omitted · {300 - n}
+            </button>
+            <button className="claim-link" onClick={() => pick(s.pin)}>
+              <Search />
+              Claim {idText(s.pin)}
+            </button>
+            <button
+              onClick={() => {
+                search("reported");
+                open("Claims");
+              }}
+            >
+              Report · {n}
+            </button>
+          </div>
+          <nav>
+            {" "}
+            <button title="Replay" aria-label="Replay" onClick={playback}>
+              <RotateCcw />
+            </button>
+            <button
+              title="Skip motion"
+              aria-label="Skip motion"
+              onClick={() => settle((v) => v + 1)}
+            >
+              <SkipForward />
+            </button>
+            <button
+              title={lite ? "Use 3D" : "Lightweight view"}
+              aria-label={lite ? "Use 3D" : "Lightweight view"}
+              onClick={() => {
+                sessionStorage.setItem("lite", String(!lite));
+                setLite(!lite);
+              }}
+            >
+              <Box />
+              <span>{lite ? "Use 3D" : "Lightweight view"}</span>
+            </button>
+            <button aria-label="Share this view" onClick={share}>
+              <Share2 />
+              <span>Share this view</span>
+            </button>
+          </nav>
+        </div>
         <nav>
           <button
             onClick={() => {
