@@ -1,4 +1,4 @@
-# Static site: no build, publish the repo root.
+# Generate the Observatory and copy the existing static research pages.
 [build]
-  publish = "."
-  command = "echo 'static site, no build'"
+  publish = "observatory-app/dist"
+  command = "cd observatory-app && npm ci && npm run build"
