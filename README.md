@@ -1,6 +1,6 @@
 # codiscovery.ai
 
-Source for [CoDiscovery.ai](https://codiscovery.ai). Static site deployed on Netlify. See [Observatory build instructions](observatory-app/README.md).
+Source for [CoDiscovery.ai](https://codiscovery.ai). Static site deployed on Netlify. See the [home page app](observatory-app/README.md).
 
 ## Layout
 

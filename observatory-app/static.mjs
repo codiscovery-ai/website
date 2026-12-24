@@ -9,19 +9,13 @@ import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 await import("tsx/esm");
 const { Shell, Poster } = await import("./Shell.tsx");
-const { Study } = await import("./Details.tsx");
 const template = readFileSync("dist/index.html", "utf8");
-for (const path of ["/", "/observatory/", "/observatory/filter/"]) {
-  const detail = path.includes("filter");
+for (const path of ["/", "/observatory/", "/observatory/iris/"]) {
+  const detail = path.includes("iris");
   const html = template.replace(
     '<div id="root"></div>',
     '<div id="root">' +
       renderToString(createElement(detail ? Poster : Shell, { path })) +
-      (detail
-        ? '<article class="poster">' +
-          renderToString(createElement(Study)) +
-          "</article>"
-        : "") +
       "</div>",
   );
   mkdirSync("dist" + path, { recursive: true });
@@ -29,17 +23,22 @@ for (const path of ["/", "/observatory/", "/observatory/filter/"]) {
     "dist" + path + "index.html",
     detail
       ? html
-          .replace("The Observatory", "The Filter")
+          .replace(
+            /<title>[^<]*<\/title>/,
+            "<title>The Iris · CoDiscovery</title>",
+          )
+          .replace('codiscovery.ai/"', 'codiscovery.ai/observatory/iris/"')
           .replace("collection.webp", "instrument.webp")
           .replace(
-            "Explore scientific discovery through working instruments.",
-            "Which findings would you report? Explore Audited Discovery.",
+            "Research on open-ended scientific discovery with LLM agents.",
+            "Not everything that shines is true. Light 150 glass spheres and see which are discoveries and which are luck.",
           )
       : html,
   );
 }
 for (const file of [
   "AgentSSL",
+  "audited-discovery",
   "contrastive-discovery",
   "robots.txt",
   "sitemap.xml",

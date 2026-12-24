@@ -8,20 +8,23 @@
     "test": "node --import tsx --test *.test.ts"
   },
   "dependencies": {
+    "@fontsource-variable/hanken-grotesk": "^5.3.1",
+    "@fontsource-variable/newsreader": "^5.3.1",
+    "lucide-react": "0.544.0",
     "react": "19.2.4",
     "react-dom": "19.2.4",
-    "three": "0.180.0",
-    "lucide-react": "0.544.0"
+    "three": "0.180.0"
   },
   "devDependencies": {
+    "@types/node": "22",
     "@types/react": "19",
     "@types/react-dom": "19",
     "@types/three": "0.180.0",
-    "@types/node": "22",
-    "vite": "^6.4.6",
-    "typescript": "5.9.3",
-    "tsx": "4",
     "playwright": "1.59.1",
-    "prettier": "3"
+    "prettier": "3",
+    "three-mesh-bvh": "^0.9.18",
+    "tsx": "4",
+    "typescript": "5.9.3",
+    "vite": "^6.4.6"
   }
 }

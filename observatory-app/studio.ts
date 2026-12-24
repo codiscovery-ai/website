@@ -1,126 +1,435 @@
 import * as T from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { buildModel, axisHeight, modelScale } from "./model";
+import { buildModel, prism, shared, sunDirection } from "./model";
+import { sunlight } from "./light";
+import packed from "./light.bin?inline";
 
+const light = Uint8Array.from(atob(packed.split(",")[1]), (c) =>
+  c.charCodeAt(0),
+);
+
+const frame = { width: 1122, height: 700 };
+const views = [
+  {
+    azimuth: 0.2928,
+    elevation: 0.1698,
+    distance: 35.06,
+    target: [0, 1.557, 0],
+    focal: 3330,
+    shift: [17.7, 1.5],
+  },
+  {
+    azimuth: 0.3121,
+    elevation: 0.1307,
+    distance: 16.09,
+    target: [-2.838, 1.02, 1.441],
+    focal: 3400,
+    shift: [189, 10],
+  },
+  {
+    azimuth: -0.38,
+    elevation: 0.8,
+    distance: 17,
+    target: [-2.85, 1.08, 1.44],
+    focal: 6300,
+    shift: [189, 0],
+  },
+  {
+    azimuth: -0.25,
+    elevation: 1.18,
+    distance: 18,
+    target: [-2.85, 1.08, 1.44],
+    focal: 4500,
+    shift: [189, 8],
+  },
+  {
+    azimuth: -0.25,
+    elevation: 0.84,
+    distance: 18,
+    target: [-3.24, 0.05, 2.97],
+    focal: 3480,
+    shift: [189, -34],
+  },
+  {
+    azimuth: -0.25,
+    elevation: 0.84,
+    distance: 18,
+    target: [-3.15, 0.05, 2.65],
+    focal: 2800,
+    shift: [189, 10],
+  },
+  {
+    azimuth: -0.25,
+    elevation: 0.84,
+    distance: 24,
+    target: [-3.37, 0.05, 3.45],
+    focal: 4050,
+    shift: [189, 88],
+  },
+];
+const upright: Record<number, Partial<(typeof views)[number]>> = {
+  2: { focal: 5550, shift: [189, 45] },
+  4: { shift: [189, 70] },
+  5: { target: [-3.24, 0.05, 2.97], focal: 3480, shift: [189, 70] },
+  6: {
+    elevation: 0.95,
+    focal: 3700,
+    target: [-3.69, 0.05, 4.73],
+    shift: [189, -365],
+  },
+};
+const settled = 40;
+
+const fullscreen =
+  "varying vec2 p;void main(){p=uv;gl_Position=vec4(position.xy,1.,1.);}";
 function createStudio() {
   const renderer = new T.WebGLRenderer({
-    alpha: true,
-    antialias: true,
+    alpha: false,
+    antialias: false,
     powerPreference: "high-performance",
   });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFShadowMap;
+  renderer.autoClear = false;
+  renderer.info.autoReset = true;
   const scene = new T.Scene(),
-    camera = new T.OrthographicCamera(-5.61, 5.61, 3.5, -3.5, 0.1, 90);
-  const model = buildModel(scene);
-  const sky = new T.HemisphereLight(0xfff5ee, 0xffdec7, 2.09);
-  const key = new T.DirectionalLight(0xffefe3, 2.46);
-  key.position.set(-8, 8, 1.5);
+    camera = new T.PerspectiveCamera(12, frame.width / frame.height, 4, 120);
+  const model = buildModel(scene, light);
+  const key = new T.DirectionalLight(new T.Color(...sunlight), 1);
   key.castShadow = true;
-  Object.assign(key.shadow.camera, {
-    left: -6,
-    right: 6,
-    top: 6,
-    bottom: -6,
-    near: 0.1,
-    far: 30,
-  });
   key.shadow.mapSize.set(2048, 2048);
-  key.shadow.normalBias = 0.008;
-  key.shadow.bias = -0.00014;
-  key.shadow.radius = 3.5;
-  const rim = new T.DirectionalLight(0xfff4ef, 0.79);
-  rim.position.set(-2, 3, -5);
-  scene.add(sky, key, rim);
-  const floor = new T.Mesh(
-    new T.PlaneGeometry(100, 100),
-    new T.ShadowMaterial({ opacity: 0.23, color: 0x583116 }),
-  );
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.y = -0.295;
-  floor.receiveShadow = true;
-  scene.add(floor);
+  key.shadow.normalBias = 0.012;
+  key.shadow.bias = -0.0004;
+  key.shadow.radius = 1.6;
+  // The lamp. It is always present, so switching it on never
+  // has to rebuild the materials.
+  const lamp = new T.SpotLight(0xffffff, 0, 0, 0.5, 1, 0);
+  lamp.castShadow = true;
+  lamp.shadow.autoUpdate = false;
+  lamp.shadow.mapSize.set(1024, 1024);
+  lamp.shadow.camera.near = 0.2;
+  lamp.shadow.camera.far = 6;
+  lamp.shadow.normalBias = 0.01;
+  lamp.shadow.radius = 3;
+  scene.add(key, key.target, lamp, lamp.target);
+
   const backdrop = new T.Mesh(
     new T.PlaneGeometry(2, 2),
     new T.ShaderMaterial({
       depthWrite: false,
       depthTest: false,
-      vertexShader:
-        "varying vec2 p;void main(){p=uv;gl_Position=vec4(position.xy,1.,1.);}",
+      uniforms: {
+        day: shared.day,
+      },
+      vertexShader: fullscreen,
       fragmentShader: `
  varying vec2 p;
+ uniform float day;
  void main(){
- float h=p.y+p.x*.55;
- float sun=(1.-smoothstep(.48,.74,h))*.15;
- sun+=.074*exp(-pow(abs(h-.65)*48.,2.))+.055*exp(-pow(abs(h-.55)*36.,2.));
- float noise=fract(sin(dot(p,vec2(123.61,419.23)))*43151.07);
- vec3 linen=mix(vec3(.88,.80,.735),vec3(.61,.557,.51),h*.63);
- gl_FragColor=vec4(linen+sun+(noise-.5)*.015,1.);
+ vec3 c=pow(mix(vec3(.988,.984,.976),vec3(.962,.953,.94),smoothstep(.2,1.5,p.x+p.y*.5)),vec3(2.2));
+ // Undo the soft shoulder in develop, which would turn white to grey.
+ c=mix(c,.72-.28*log(1.-(c-.72)/.28),step(.72,c));
+ gl_FragColor=vec4(c*day*mix(vec3(.72,.55,.43),vec3(1.),day),1.);
  }`,
     }),
   );
   backdrop.frustumCulled = false;
   backdrop.renderOrder = -100;
   scene.add(backdrop);
-  const target = new T.Vector3();
-  const right = new T.Vector3(),
-    up = new T.Vector3();
-  function pose(t: number) {
-    const theta = 0.24 + 0.06 * t,
-      el = 0.28 - 0.105 * t;
-    const normal = new T.Vector3(
-      Math.sin(theta) * Math.cos(el),
-      Math.sin(el),
-      Math.cos(theta) * Math.cos(el),
-    );
-    right.set(Math.cos(theta), 0, -Math.sin(theta));
-    up.crossVectors(normal, right);
-    camera.top = 3.5;
-    camera.bottom = -3.5;
-    camera.zoom = 1 + t * (2.22 / modelScale - 1);
-    camera.updateProjectionMatrix();
-    target.set(0, 0, 0).lerp(model.filter.base.position, t);
-    target.y = axisHeight * modelScale * t;
-    target.addScaledVector(right, (-1.24 * t) / camera.zoom);
-    target.addScaledVector(up, (1.43 - 1.84 * t) / camera.zoom);
-    camera.position.copy(target).addScaledVector(normal, 27);
-    camera.lookAt(target);
-    camera.updateMatrixWorld();
-    // The wall and adjacent bays lower out of the viewing path.
-    const retreat = T.MathUtils.smoothstep(t, 0.28, 0.84);
-    model.room.position.y = -2.45 * retreat;
-    model.room.visible = retreat < 1;
-    model.closeWall.position.y =
-      -2.2 * (1 - T.MathUtils.smoothstep(t, 0.66, 1));
-    model.closeWall.visible = t > 0.66;
-    model.board.scale.x = 1 + Math.max(0, t - 0.65) * 1.65;
-    model.board.position.z = Math.max(0, t - 0.72) * 4.28;
 
-    model.filter.swivel.rotation.x = 0;
-    model.filter.crank.rotation.x = 0.31;
+  // Each still view averages many frames with a jittered lens and sun. That
+  // gives penumbrae that widen with distance, and clean edges, at no cost in motion.
+  const options = { type: T.HalfFloatType, depthBuffer: true };
+  const single = new T.WebGLRenderTarget(4, 4, { ...options, samples: 4 });
+  const sums = [0, 1].map(
+    () => new T.WebGLRenderTarget(4, 4, { ...options, depthBuffer: false }),
+  );
+  const quick = new T.WebGLRenderTarget(4, 4, { ...options, samples: 4 });
+  let quality = 1,
+    beat = 12,
+    moved = 0;
+  function pace(ms: number) {
+    if (ms > 250) return;
+    beat += 0.08 * (ms - beat);
+    if (beat > 25 && quality > 0.5) {
+      quality -= 0.125;
+      beat = 16;
+    }
+  }
+  const quad = new T.Mesh(new T.PlaneGeometry(2, 2));
+  quad.frustumCulled = false;
+  const flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const average = new T.ShaderMaterial({
+    depthTest: false,
+    depthWrite: false,
+    uniforms: {
+      next: { value: null },
+      sum: { value: null },
+      weight: { value: 1 },
+    },
+    vertexShader: fullscreen,
+    fragmentShader:
+      "varying vec2 p;uniform sampler2D next,sum;uniform float weight;void main(){gl_FragColor=mix(texture2D(sum,p),texture2D(next,p),weight);}",
+  });
+  const develop = new T.ShaderMaterial({
+    depthTest: false,
+    depthWrite: false,
+    uniforms: { sum: { value: null }, dissolve: shared.dissolve },
+    vertexShader: fullscreen,
+    fragmentShader: `
+ varying vec2 p;
+ uniform sampler2D sum;
+ uniform float dissolve;
+ void main(){
+ // Restore the edge contrast that averaging takes away, but not between the dots
+ // of a dissolve, where it would bring out false colours.
+ vec2 e=1./vec2(textureSize(sum,0));
+ vec3 c=texture2D(sum,p).rgb;
+ vec3 near=(texture2D(sum,p+vec2(e.x,0.)).rgb+texture2D(sum,p-vec2(e.x,0.)).rgb+texture2D(sum,p+vec2(0.,e.y)).rgb+texture2D(sum,p-vec2(0.,e.y)).rgb)*.25;
+ c=max(c+.55*smoothstep(.46,.5,abs(dissolve-.5))*(c-near),0.);
+ c=mix(c,.72+.28*(1.-exp(-(c-.72)/.28)),step(.72,c));
+ c=mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));
+ float grain=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);
+ gl_FragColor=vec4(c+(grain-.5)*.012,1.);
+ }`,
+  });
+  function pass(material: T.Material, to: T.WebGLRenderTarget | null) {
+    quad.material = material;
+    renderer.setRenderTarget(to);
+    renderer.render(quad, flat);
+  }
+
+  const target = new T.Vector3(),
+    shift = new T.Vector2(),
+    size = new T.Vector2();
+  // Where the reference frame sits inside the canvas, in CSS pixels. The canvas
+  // fills the window and the scene simply continues past the frame.
+  let box: { x: number; y: number; width: number } | null = null;
+  function lens(jx = 0, jy = 0) {
+    renderer.getSize(size);
+    const { x: W, y: H } = size,
+      { x, y, width } = box ?? { x: 0, y: 0, width: W },
+      height = box ? (width * frame.height) / frame.width : H;
+    if (box) camera.setViewOffset(width, height, -x, -y, W, H);
+    else camera.clearViewOffset();
+    camera.updateProjectionMatrix();
+    const m = camera.projectionMatrix.elements;
+    m[8] -= ((2 * shift.x) / frame.width) * (width / W) + jx;
+    m[9] += ((2 * shift.y) / frame.height) * (height / H) + jy;
+    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+  }
+  const across = new T.Vector3(0, 1, 0).cross(sunDirection).normalize(),
+    above = sunDirection.clone().cross(across);
+  let shade = 0;
+  function aim(i: number) {
+    key.intensity = shared.day.value;
+    const r = i ? 0.013 * Math.sqrt((i + 0.5) / settled) : 0,
+      a = i * 2.39996;
+    const near = shared.dissolve.value > 0.5;
+    key.target.position.set(
+      near ? -2.4 - 1.03 * shade : 0.1,
+      0.4,
+      near ? 0.9 + 1.62 * shade : 0,
+    );
+    key.position
+      .copy(sunDirection)
+      .addScaledVector(across, r * Math.cos(a))
+      .addScaledVector(above, r * Math.sin(a))
+      .multiplyScalar(14)
+      .add(key.target.position);
+    const reach = near ? 3.1 + 1.1 * shade : 6.1;
+    if (key.shadow.camera.right !== reach) {
+      Object.assign(key.shadow.camera, {
+        left: -reach,
+        right: reach,
+        top: near ? reach : 4.6,
+        bottom: near ? -reach : -4.6,
+        near: 4,
+        far: 24,
+      });
+      key.shadow.camera.updateProjectionMatrix();
+    }
+  }
+  function look() {
+    const { base, body } = model.glass,
+      cube = () => new T.WebGLCubeRenderTarget(1024, { type: T.HalfFloatType }),
+      eye = new T.CubeCamera(0.05, 60, cube());
+    body.getWorldPosition(eye.position);
+    eye.position.y += prism.side / Math.sqrt(12); // the middle of its triangle
+    scene.add(eye);
+    aim(0);
+    body.visible = backdrop.visible = false;
+    shared.spread.value = 0;
+    scene.background = new T.Color(0.95, 0.93, 0.9);
+    eye.update(renderer, scene);
+    body.material.uniforms.room.value = eye.renderTarget.texture;
+    scene.overrideMaterial = new T.ShaderMaterial({
+      side: T.DoubleSide,
+      vertexShader:
+        "varying vec3 p;void main(){vec4 v=modelViewMatrix*vec4(position,1.);p=v.xyz;gl_Position=projectionMatrix*v;}",
+      fragmentShader:
+        "varying vec3 p;void main(){gl_FragColor=vec4(length(p));}",
+    });
+    scene.background = new T.Color(30, 30, 30);
+    eye.renderTarget = cube();
+    eye.update(renderer, scene);
+    body.material.uniforms.far.value = eye.renderTarget.texture;
+    scene.overrideMaterial = scene.background = null;
+    shared.spread.value = 1;
+    body.visible = backdrop.visible = true;
+    eye.removeFromParent();
+  }
+  function pose(at: number, tall = false) {
+    const leg = Math.min(views.length - 2, Math.floor(at)),
+      t = at - leg,
+      view = (i: number) => (tall ? { ...views[i], ...upright[i] } : views[i]),
+      a = view(leg),
+      b = view(leg + 1),
+      mix = (p: number, q: number) => p + (q - p) * t;
+    const theta = mix(a.azimuth, b.azimuth),
+      el = mix(a.elevation, b.elevation);
+    const scale = Math.exp(
+      mix(Math.log(a.focal / a.distance), Math.log(b.focal / b.distance)),
+    );
+    const distance = mix(a.distance, b.distance);
+    camera.fov = T.MathUtils.radToDeg(
+      2 * Math.atan(frame.height / 2 / (scale * distance)),
+    );
+    camera.aspect = frame.width / frame.height;
+    camera.zoom = 1;
+    target.fromArray(a.target).lerp(new T.Vector3().fromArray(b.target), t);
+    shift.fromArray(a.shift).lerp(new T.Vector2().fromArray(b.shift), t);
+    camera.position
+      .set(
+        Math.sin(theta) * Math.cos(el),
+        Math.sin(el),
+        Math.cos(theta) * Math.cos(el),
+      )
+      .multiplyScalar(distance)
+      .add(target);
+    camera.up.set(0, 1, 0);
+    camera.lookAt(target);
+    lens();
+    camera.updateMatrixWorld();
+    const mixView = T.MathUtils.smoothstep(at, 0.3, 0.8);
+    shared.dissolve.value = mixView;
+    model.room.visible = mixView < 1;
+    model.close.visible = mixView > 0;
+    shade = T.MathUtils.smoothstep(at, 3, 5);
+    if (!at && !model.glass.body.material.uniforms.room.value) look();
+  }
+  let count = 0,
+    timer = 0;
+  function sampleFrame(still = true) {
+    renderer.getDrawingBufferSize(size);
+    if (single.width !== size.x || single.height !== size.y) {
+      for (const t of [single, ...sums]) t.setSize(size.x, size.y);
+      count = 0;
+    }
+    const i = count,
+      { x: w, y: h } = size;
+    shared.seed.value = i;
+    lamp.shadow.needsUpdate = !i && lamp.intensity > 0.01;
+    aim(i);
+    lens(
+      i ? (((i * 0.7549) % 1) - 0.5) * (2 / w) : 0,
+      i ? (((i * 0.5698) % 1) - 0.5) * (2 / h) : 0,
+    );
+    const small = !i && !still && quality < 1;
+    if (small) quick.setSize(Math.round(w * quality), Math.round(h * quality));
+    renderer.setRenderTarget(small ? quick : single);
+    renderer.clear();
+    renderer.render(scene, camera);
+    if (small) {
+      develop.uniforms.sum.value = quick.texture;
+      pass(develop, null);
+      return;
+    }
+    const [from, to] = i % 2 ? sums : [sums[1], sums[0]];
+    average.uniforms.next.value = single.texture;
+    average.uniforms.sum.value = from.texture;
+    average.uniforms.weight.value = 1 / (i + 1);
+    pass(average, to);
+    develop.uniforms.sum.value = to.texture;
+    pass(develop, null);
+    lens();
+    count++;
+  }
+  function refine() {
+    if (count >= settled || document.hidden || !renderer.domElement.isConnected)
+      return;
+    if (performance.now() - moved > 70) sampleFrame();
+    timer = requestAnimationFrame(refine);
   }
   function render() {
-    renderer.render(scene, camera);
+    cancelAnimationFrame(timer);
+    count = 0;
+    moved = performance.now();
+    sampleFrame(false);
+    timer = requestAnimationFrame(refine);
   }
-  function fit(host: HTMLElement) {
-    renderer.setPixelRatio(
-      Math.min(1.5, devicePixelRatio, 2000 / Math.max(1, host.clientWidth)),
-    );
-    renderer.setSize(host.clientWidth, host.clientHeight, false);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) refine();
+  });
+  function settle() {
+    render();
+    cancelAnimationFrame(timer);
+    while (count < settled) sampleFrame();
   }
-  return { renderer, model, camera, scene, pose, target, render, fit };
+  function fit(
+    host: HTMLElement,
+    inner?: { left: number; top: number; width: number } | null,
+  ) {
+    const W = Math.max(1, host.clientWidth),
+      H = Math.max(1, host.clientHeight);
+    const ratio = Math.min(2, devicePixelRatio, Math.sqrt(8.3e6 / (W * H)));
+    renderer.getSize(size);
+    if (size.x !== W || size.y !== H || renderer.getPixelRatio() !== ratio) {
+      renderer.setPixelRatio(ratio);
+      renderer.setSize(W, H, false);
+    }
+    const outer = host.getBoundingClientRect();
+    box = inner
+      ? {
+          x: inner.left - outer.left,
+          y: inner.top - outer.top,
+          width: inner.width,
+        }
+      : null;
+    lens();
+  }
+  return {
+    renderer,
+    model,
+    lamp,
+    camera,
+    scene,
+    pose,
+    target,
+    shift,
+    lens,
+    render,
+    pace,
+    settle,
+    fit,
+  };
 }
-let shared: ReturnType<typeof createStudio> | undefined;
+let current: ReturnType<typeof createStudio> | undefined;
 export function studio() {
-  if (!shared || shared.renderer.getContext().isContextLost())
-    shared = createStudio();
-  return shared;
+  if (!current || current.renderer.getContext().isContextLost())
+    current = createStudio();
+  return current;
 }
-export function showRoom(host: HTMLElement, onFail: () => void) {
+export function showRoom(
+  host: HTMLElement,
+  stage: HTMLElement,
+  onFail: () => void,
+) {
   const s = studio(),
     canvas = s.renderer.domElement;
   host.append(canvas);
   s.pose(0);
+  shared.iris.value = 0.976 * 0.45;
   canvas.addEventListener("webglcontextlost", onFail);
   const control = new OrbitControls(s.camera, canvas);
   control.enabled = false;
@@ -129,8 +438,8 @@ export function showRoom(host: HTMLElement, onFail: () => void) {
   control.target.copy(s.target);
   control.minPolarAngle = 0.13;
   control.maxPolarAngle = Math.PI * 0.49;
-  control.minZoom = 0.52;
-  control.maxZoom = 2;
+  control.minDistance = 12;
+  control.maxDistance = 90;
   control.addEventListener("change", s.render);
   function keyboard(e: KeyboardEvent) {
     if (
@@ -155,55 +464,64 @@ export function showRoom(host: HTMLElement, onFail: () => void) {
     if (e.key === "ArrowUp") angles.phi -= 0.12;
     if (e.key === "ArrowDown") angles.phi += 0.12;
     if (e.key.length === 1)
-      s.camera.zoom = T.MathUtils.clamp(
-        s.camera.zoom * (e.key === "-" ? 0.9 : 1.1),
-        0.52,
-        2,
+      angles.radius = T.MathUtils.clamp(
+        angles.radius * (e.key === "-" ? 1.1 : 0.9),
+        control.minDistance,
+        control.maxDistance,
       );
     s.camera.position.copy(control.target).add(offset.setFromSpherical(angles));
-    s.camera.updateProjectionMatrix();
     control.update();
     s.render();
   }
   window.addEventListener("keydown", keyboard);
   function resize() {
     if (control.enabled) {
-      const half = (5.61 * host.clientHeight) / Math.max(1, host.clientWidth);
-      s.camera.top = half;
-      s.camera.bottom = -half;
-      s.camera.updateProjectionMatrix();
+      s.camera.aspect = host.clientWidth / Math.max(1, host.clientHeight);
     }
-    s.fit(host);
+    s.fit(host, control.enabled ? null : stage.getBoundingClientRect());
     s.render();
   }
   const observer = new ResizeObserver(resize);
   observer.observe(host);
-  s.fit(host);
-  s.render();
+  resize();
   let raf = 0;
   return {
     orbit(on: boolean) {
       control.enabled = on;
       canvas.style.touchAction = on ? "none" : "auto";
-      if (!on) s.pose(0);
-      else {
-        s.camera.zoom = Math.min(
-          0.84,
-          (1.18 * host.clientHeight) / host.clientWidth,
-        );
-        control.target.set(0, 0.8, 0);
-        s.camera.position.set(13, 14, 21);
+      if (!on) {
+        s.pose(0);
+        resize();
+      } else {
+        s.shift.set(0, 0);
+        control.target.set(0, 0.6, 0);
+        const aspect = host.clientWidth / Math.max(1, host.clientHeight);
+        s.camera.position
+          .set(0.46, 0.42, 0.78)
+          .normalize()
+          .multiplyScalar(40 * Math.max(1, 1.6 / aspect))
+          .add(control.target);
         resize();
         control.update();
       }
       s.render();
     },
-    zoom() {
+    zoom(ms: number) {
       control.enabled = false;
-      const start = performance.now();
+      const from = stage.getBoundingClientRect().toJSON(),
+        top = host.getBoundingClientRect().top,
+        start = performance.now();
+      stage.classList.add("arrived");
+      const to = stage.getBoundingClientRect().toJSON();
       function flight(time: number) {
-        const t = Math.max(0, Math.min(1, (time - start) / 650));
-        s.pose(t * t * (3 - 2 * t));
+        const t = T.MathUtils.smootherstep(time - start, 0, ms),
+          mix = (key: string) => from[key] + (to[key] - from[key]) * t;
+        s.pose(t);
+        s.fit(host, {
+          left: mix("left"),
+          top: mix("top") - top * t,
+          width: mix("width"),
+        });
         s.render();
         if (t < 1) raf = requestAnimationFrame(flight);
       }

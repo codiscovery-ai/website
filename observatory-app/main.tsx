@@ -1,5 +1,8 @@
 import { hydrateRoot, createRoot } from "react-dom/client";
 import { Shell } from "./Shell";
+import "@fontsource-variable/newsreader/opsz.css";
+import "@fontsource-variable/newsreader/opsz-italic.css";
+import "@fontsource-variable/hanken-grotesk/index.css";
 import "./style.css";
 const root = document.getElementById("root")!;
 const app = <Shell path={location.pathname} />;

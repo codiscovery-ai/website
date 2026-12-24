@@ -1,33 +1,44 @@
-import { useRef, useState, useEffect } from "react";
+import {
+  useRef,
+  useState,
+  useEffect,
+  useLayoutEffect,
+  type RefObject,
+} from "react";
 import type { showRoom } from "./studio";
 
+export const flight = 1000; // milliseconds from the room to one object
+
+// The live room. It fills the window, and the stage element says where the
+// reference frame sits so labels line up with the model.
 export function Backdrop({
-  detail = false,
-  orbit = false,
-  zoom = false,
+  stage,
+  orbit,
+  zoom,
   fail,
 }: {
-  fail?: () => void;
-  detail?: boolean;
-  orbit?: boolean;
-  zoom?: boolean;
+  stage: RefObject<HTMLDivElement | null>;
+  orbit: boolean;
+  zoom: boolean;
+  fail: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null),
     api = useRef<ReturnType<typeof showRoom> | null>(null);
   const [available, set] = useState(false);
-  useEffect(() => {
-    if (detail) return;
+  // The next page takes over the same canvas as it mounts, so let go of it before that.
+  useLayoutEffect(() => {
+    if (!ref.current!.clientWidth) return; // small screens show pictures instead
     let active = true;
     const lost = () => {
       if (active) {
         set(false);
-        fail?.();
+        fail();
       }
     };
     import("./studio")
       .then(({ showRoom }) => {
         if (!active) return;
-        api.current = showRoom(ref.current!, lost);
+        api.current = showRoom(ref.current!, stage.current!, lost);
         set(true);
       })
       .catch(lost);
@@ -36,7 +47,7 @@ export function Backdrop({
       api.current?.dispose();
       api.current = null;
     };
-  }, [detail]);
+  }, []);
   useEffect(() => {
     if (available) api.current?.orbit(orbit);
   }, [orbit, available]);
@@ -46,22 +57,14 @@ export function Backdrop({
       available &&
       !matchMedia("(prefers-reduced-motion:reduce)").matches
     )
-      api.current?.zoom();
+      api.current?.zoom(flight);
   }, [zoom, available]);
   return (
     <div
       ref={ref}
-      className={
-        "backdrop " +
-        (detail ? "detail" : "wide") +
-        (available ? " rendered" : "")
-      }
+      className={"scene" + (available ? " rendered" : "")}
       role="img"
-      aria-label={
-        detail
-          ? "Twin maple hoops with linen screens and an orange crank."
-          : "A miniature maple observatory with linen screens, a frosted prism and a wooden relief map."
-      }
+      aria-label="A maple room with a wooden iris, a glass prism splitting light into colours, and a block under a cloth."
     />
   );
 }

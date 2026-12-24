@@ -1,20 +1,41 @@
-import { lazy } from "react";
-export const paper = "https://arxiv.org/html/2612.23740v1";
-export const bays = [
+import { lazy, type ComponentType } from "react";
+
+export type Project = {
+  title: string;
+  about: string;
+  venue: string;
+  href: string;
+  image?: string; // its object on its own. Without one, a cloth covers it
+  name?: string;
+  play?: { slug: string; Instrument: ComponentType<any> };
+};
+// The first three stand in the 3D room, in this order (see model.ts). Add new ones
+// after them: one entry here makes a card below the room.
+export const projects: Project[] = [
   {
-    name: "The Filter",
     title: "Audited Discovery",
-    slug: "filter",
-    question: "Which findings would you report?",
-    href: paper,
-    position: 19.7,
-    Instrument: lazy(() => import("./Filter")),
+    about: "Controlling False Discoveries via Auditing Scientific Agents",
+    venue: "Preprint 2026",
+    href: "/audited-discovery/",
+    image: "/audited.webp",
+    name: "The Iris",
+    play: {
+      slug: "iris",
+      Instrument: lazy(() => import("./Iris")),
+    },
   },
   {
-    name: "The Prism",
     title: "Contrastive Discovery",
+    about: "Open-Ended Scientific Discovery over Competing Explanations",
+    venue: "NeurIPS 2026",
     href: "/contrastive-discovery/",
-    position: 49.6,
+    image: "/contrastive.webp",
+    name: "The Prism",
   },
-  { name: "The Atlas", title: "In development", position: 77.1 },
+  {
+    title: "AgentSSL",
+    about: "Can MLE Agents Leverage Unlabeled Data?",
+    venue: "NeurIPS 2026",
+    href: "/AgentSSL/",
+  },
 ];
