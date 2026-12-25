@@ -79,6 +79,8 @@ export type Idea = ReturnType<typeof simulate>[number];
 // lamp right above it, so the visitor sees at once what light means.
 export function world() {
   const all = simulate(opening),
+    by = rank(all.map((c) => c.second)),
+    [real, lucky] = [all[by[5]], all[by[18]]],
     lit = all.map(({ first }) =>
       Math.max(
         ...middle.flatMap((s) => first.slice(s * looks, (s + 1) * looks)),
@@ -86,6 +88,8 @@ export function world() {
     ),
     best = lit.indexOf(Math.max(...lit));
   [all[0], all[best]] = [all[best], all[0]];
+  // Placed by hand: under the second lamp the sixth brightest is luck.
+  [real.second, lucky.second] = [lucky.second, real.second];
   return all.map((idea, id) => ({ ...idea, id }));
 }
 
@@ -109,6 +113,11 @@ export const swept = (all: Idea[], seen: number[]) =>
 
 export const glow = (z: number) =>
   Math.min(1, Math.max(0, (z + 1) / (full + 1)) ** 1.3);
+
+// The second lamp is brighter, most of all where luck starts to mix in. It never
+// changes the order.
+export const lift = (z: number) =>
+  z + 1.6 * Math.exp(-(((z - 2.3) / 1.6) ** 2));
 
 export const rank = (z: number[]) =>
   z.map((_, id) => id).sort((a, b) => z[b] - z[a] || a - b);

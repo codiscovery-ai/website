@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import {
   ideas,
+  lift,
   luck,
   middle,
   openFor,
@@ -26,6 +27,7 @@ const enough = 40;
 const all = world(),
   real = all.map((c) => c.real),
   two = all.map((c) => c.second),
+  bright = two.map(lift),
   limit = passes(two, 0.05, true),
   shining = passes(two, 0.05, false);
 
@@ -48,7 +50,7 @@ export default function Iris({ leave }: { leave: () => void }) {
     one = useMemo(() => swept(all, seen), [seen]),
     orders = useMemo(() => {
       const first = seat(rank(one), one, spots),
-        then = seat(rank(two), two, seated(first));
+        then = seat(rank(bright), bright, seated(first));
       return [first, then, seat(rank(two), two, seated(then))];
     }, [one]),
     order = gathered ? orders[round] : null;
@@ -87,7 +89,7 @@ export default function Iris({ leave }: { leave: () => void }) {
     round,
     out: [4, 7, 10].includes(step),
     row: step === 11,
-    z: round ? two : one,
+    z: round ? bright : one,
     real,
     order,
     kept,
@@ -177,8 +179,8 @@ export default function Iris({ leave }: { leave: () => void }) {
   const verdict = ([bad, n]: number[] = [0, 0]) =>
     (bad ? bad + " of " + n : "None") +
     (bad === 1 ? " was luck" : " were luck");
-  const left =
-    real.filter(Boolean).length - (caught[2] ? caught[2][1] - caught[2][0] : 0);
+  const left = ([bad, n]: number[] = [0, 0]) =>
+    say(real.filter(Boolean).length - n + bad).toLowerCase() + " real ideas";
   const scenes: [string, string, React.ReactNode][] = [
     [
       "The Iris",
@@ -222,7 +224,7 @@ export default function Iris({ leave }: { leave: () => void }) {
     second
       ? [
           "Fewer light up",
-          "Most ideas that were only lucky fade. But a few still glow.",
+          "Most ideas that were only lucky fade. But some still glow.",
           act("Gather the brightest", () => to(6), calm),
         ]
       : [
@@ -238,8 +240,8 @@ export default function Iris({ leave }: { leave: () => void }) {
     [
       verdict(caught[1]),
       caught[1]?.[0]
-        ? "Some lucky ones shone as brightly as real ones."
-        : "But you had to guess where to stop.",
+        ? "Even on new data, a lucky idea can shine as brightly as a real one."
+        : "But by keeping so few, you left out " + left(caught[1]) + ".",
       act("Let the iris decide", () => to(8)),
     ],
     [
@@ -255,16 +257,14 @@ export default function Iris({ leave }: { leave: () => void }) {
       opener(limit, kept === limit),
     ],
     [
-      verdict(caught[2]),
-      left
-        ? "To keep luck out, it also left out " +
-          say(left).toLowerCase() +
-          (left > 1 ? " real ideas." : " real idea.")
-        : "And no real idea was left out.",
+      "Only " + verdict(caught[2]),
+      "The limit keeps out most of the luck, but it also left out " +
+        left(caught[2]) +
+        ".",
       act("Compare the trays", () => to(11)),
     ],
     [
-      "How to keep luck out",
+      "How to keep luck low",
       "Test every idea again on new data. Then set a stricter limit the more ideas you test.",
       <>
         {read}

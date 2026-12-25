@@ -146,10 +146,10 @@ try {
       await p.title_("It stops at 18");
       await p.shot("7");
       await p.press_("See which are real");
-      await p.title_("None were luck");
+      await p.title_("Only 1 of 18 was luck");
       await p.shot("10");
       await p.press_("Compare the trays");
-      await p.title_("How to keep luck out");
+      await p.title_("How to keep luck low");
       await p.shot("8");
       for (const box of await p
         .locator(".tags li:nth-child(-n + 3)")
@@ -310,7 +310,7 @@ try {
   await q.press_("Open it for me");
   await q.press_("See which are real");
   await q.press_("Compare the trays");
-  await q.title_("How to keep luck out");
+  await q.title_("How to keep luck low");
   console.log("passed WebGL-disabled run");
 } finally {
   await browser.close();
