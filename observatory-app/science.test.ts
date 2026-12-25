@@ -103,7 +103,7 @@ test("gathering leaves nothing bright behind, however the lamp was moved", () =>
   };
   for (let run = 0; run < 100; run++) {
     const seen = stands.map((_, i) => i).filter(() => u() < 0.5 + run / 200),
-      z = swept(all, seen),
+      z = swept(all, seen).map(lift),
       first = seat(rank(z), z, spots),
       then = seat(rank(bright), bright, seated(first));
     brightestInside(first, z);

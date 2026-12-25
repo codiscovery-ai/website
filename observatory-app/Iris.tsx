@@ -47,7 +47,7 @@ export default function Iris({ leave }: { leave: () => void }) {
     [flat, setFlat] = useState(false);
   const round = step < 5 ? 0 : step < 8 ? 1 : 2,
     gathered = ![0, 1, 2, 5, 8].includes(step),
-    one = useMemo(() => swept(all, seen), [seen]),
+    one = useMemo(() => swept(all, seen).map(lift), [seen]),
     orders = useMemo(() => {
       const first = seat(rank(one), one, spots),
         then = seat(rank(bright), bright, seated(first));
