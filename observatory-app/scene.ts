@@ -57,7 +57,7 @@ const out = 2.5,
   dusk = 0.085,
   trayTop = 0.1,
   park: Place = [0, 0.94],
-  amber = new T.Color(1.3, 0.74, 0.3),
+  amber = new T.Color(1.5, 0.96, 0.46),
   cool = new T.Color(0.66, 0.92, 1.24);
 const ease = (t: number) => t * t * (3 - 2 * t);
 const clamp = T.MathUtils.clamp;

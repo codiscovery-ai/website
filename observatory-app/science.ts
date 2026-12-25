@@ -114,7 +114,7 @@ export const swept = (all: Idea[], seen: number[]) =>
 export const glow = (z: number) =>
   Math.min(1, Math.max(0, (z + 1) / (full + 1)) ** 1.3);
 
-// The second lamp is brighter, most of all where luck starts to mix in. It never
+// The lamps brighten every ball, most of all where luck starts to mix in. It never
 // changes the order.
 export const lift = (z: number) =>
   z + 1.6 * Math.exp(-(((z - 2.3) / 1.6) ** 2));
