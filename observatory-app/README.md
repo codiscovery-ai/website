@@ -26,4 +26,4 @@ node posters.mjs # pictures for small screens and link previews
 
 ## The Iris
 
-An illustrative simulation from one fixed seed in `science.ts`. The numbers on the page are pinned by `science.test.ts`.
+An illustrative simulation from one fixed seed in `science.ts`, with one lucky ball placed by hand. The numbers on the page are pinned by `science.test.ts`.

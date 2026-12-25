@@ -5,6 +5,7 @@ import {
   beyond,
   full,
   glow,
+  lift,
   luck,
   middle,
   openFor,
@@ -37,7 +38,8 @@ const all = world(),
     all,
     stands.map((_, i) => i),
   ),
-  two = all.map((c) => c.second);
+  two = all.map((c) => c.second),
+  bright = two.map(lift);
 function settle(glass: Body[], [wall, drag]: readonly number[] = blades) {
   let steps = 0,
     near = 1;
@@ -59,7 +61,7 @@ test("glass is poured and gathered without overlap, and then lies still", () => 
   const glass = pour(150);
   assert.ok(settle(glass).near > 0.9);
   const first = seat(rank(one), one, spots),
-    then = seat(rank(two), two, seated(first)),
+    then = seat(rank(bright), bright, seated(first)),
     last = seat(rank(two), two, seated(then));
   for (const order of [first, then, last]) {
     order.forEach((id, i) => {
@@ -103,9 +105,9 @@ test("gathering leaves nothing bright behind, however the lamp was moved", () =>
     const seen = stands.map((_, i) => i).filter(() => u() < 0.5 + run / 200),
       z = swept(all, seen),
       first = seat(rank(z), z, spots),
-      then = seat(rank(two), two, seated(first));
+      then = seat(rank(bright), bright, seated(first));
     brightestInside(first, z);
-    brightestInside(then, two);
+    brightestInside(then, bright);
     const last = seat(rank(two), two, seated(then));
     assert.deepEqual(
       new Set(last.slice(0, 18)),
@@ -117,7 +119,7 @@ test("in every tray the real glass rolls left and the luck right", () => {
   for (const [real, bad] of [
     [6, 22],
     [20, 9],
-    [18, 0],
+    [17, 1],
     [23, 127],
   ]) {
     const glass = pour(real + bad);
@@ -142,14 +144,16 @@ test("the story told on the page", () => {
   assert.equal(luck(all, eye.slice(0, 5)), 4);
   assert.equal(luck(all, eye.slice(0, 28)), 22);
   const by = rank(two);
+  assert.deepEqual(rank(bright), by);
   assert.equal(passes(two, 0.05, false), 29);
   assert.equal(luck(all, by.slice(0, 29)), 9);
   assert.equal(passes(two, 0.05, true), 18);
-  assert.equal(luck(all, by.slice(0, 18)), 0);
+  assert.equal(luck(all, by.slice(0, 5)), 0);
+  for (let n = 6; n <= 18; n++) assert.equal(luck(all, by.slice(0, n)), 1);
 });
 test("choosing by eye cannot beat the audit", () => {
   const by = rank(two),
-    shine = by.map((id) => glow(two[id]));
+    shine = by.map((id) => glow(bright[id]));
   // The next five balls after the audit's limit are all luck, and the last real
   // one comes only with more than a dozen lucky ones.
   assert.equal(luck(all, by.slice(0, 23)), 5);
