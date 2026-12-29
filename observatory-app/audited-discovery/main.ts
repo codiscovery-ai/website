@@ -58,12 +58,18 @@ function along(path: [number, number][], t: number) {
     mix(path[i][1], path[i + 1][1], f),
   ];
 }
-function attempt(run: () => void) {
-  try {
-    run();
-  } catch (error) {
-    console.warn(error);
-    document.documentElement.classList.add("flat"); // no WebGL: the text stands alone
+const figures: (() => void)[] = [];
+const attempt = (run: () => void) => figures.push(run);
+async function draw() {
+  await (window as { opened?: Promise<void> }).opened;
+  for (const run of figures) {
+    await new Promise((next) => setTimeout(next));
+    try {
+      run();
+    } catch (error) {
+      console.warn(error);
+      document.documentElement.classList.add("flat"); // no WebGL: the text stands alone
+    }
   }
 }
 
@@ -489,6 +495,8 @@ attempt(() => {
   told.el.dataset.at = "34";
   tag("If globulin is high", "34", 1.1, top + 2.92);
 });
+
+draw();
 
 const button = $<HTMLButtonElement>("#cite button"),
   pre = $("#cite pre");

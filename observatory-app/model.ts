@@ -41,15 +41,9 @@ function noiseTexture() {
   return map;
 }
 
-// Which view a surface belongs to. The two sets dissolve through each other.
+// Which view a surface belongs to. studio.ts fades one set into the other.
 type Set = "both" | "room" | "close";
-const dissolve = {
-  both: "",
-  room: "if(grainHash()<dissolve)discard;",
-  close: "if(grainHash()>=dissolve)discard;",
-};
 const hash = `
-uniform float dissolve;
 uniform float seed;
 uniform float spread;
 float grainHash(){return fract(52.9829189*fract(dot(gl_FragCoord.xy+seed*5.588,vec2(.06711056,.00583715))));}
@@ -62,7 +56,7 @@ export function lit(
   extra = "",
 ) {
   m.userData.set = set;
-  m.customProgramCacheKey = () => set + color + extra;
+  m.customProgramCacheKey = () => color + extra;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, shared);
     s.vertexShader =
@@ -82,7 +76,6 @@ export function lit(
       hash +
       extra +
       s.fragmentShader
-        .replace("#include <clipping_planes_fragment>", dissolve[set])
         .replace(
           "#include <color_fragment>",
           "#include <color_fragment>\n" + color,
@@ -349,7 +342,6 @@ function ground() {
   const m = new T.ShadowMaterial({ color: 0x5a4838, opacity: 0.36 });
   m.userData.set = "room";
   m.onBeforeCompile = (s) => {
-    s.uniforms.dissolve = shared.dissolve;
     s.vertexShader =
       "attribute vec3 bake;varying float vOpen;\n" +
       s.vertexShader.replace(
@@ -357,10 +349,10 @@ function ground() {
         "#include <begin_vertex>\nvOpen=bake.g*bake.g;",
       );
     s.fragmentShader =
-      "varying float vOpen;uniform float dissolve;\n" +
+      "varying float vOpen;\n" +
       s.fragmentShader.replace(
         "gl_FragColor = vec4( color, opacity * ( 1.0 - getShadowMask() ) );",
-        "float open=clamp(vOpen/OPEN,0.,1.);gl_FragColor=vec4(color,(1.-dissolve)*(1.-(1.-opacity*(1.-getShadowMask()))*mix(1.,open,.85)));",
+        "float open=clamp(vOpen/OPEN,0.,1.);gl_FragColor=vec4(color,1.-(1.-opacity*(1.-getShadowMask()))*mix(1.,open,.85));",
       );
     s.fragmentShader = s.fragmentShader.replace(
       "OPEN",
@@ -817,7 +809,6 @@ vec3 inside(vec3 p,vec3 d,float n){
  return sum+left*.5;
 }
 void main(){
- if(grainHash()<dissolve)discard;
  vec3 N=normalize(vN),V=normalize(vV);
  vec3 c;
  float shake=fract(seed*.618034+.5)-.5;
@@ -853,7 +844,6 @@ function makePrism(parent: T.Object3D, s: Shop) {
   const depth = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking });
   depth.onBeforeCompile = (s) => {
     s.uniforms.seed = shared.seed;
-    s.uniforms.dissolve = shared.dissolve;
     s.fragmentShader =
       hash +
       s.fragmentShader.replace(

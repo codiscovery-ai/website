@@ -34,6 +34,8 @@
     } else document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: "instant" });
   }
   show();
+  // The figures wait until the page has opened.
+  if ("onpagereveal" in window) window.opened = new Promise((done) => addEventListener("pagereveal", (e) => done(e.viewTransition?.finished), { once: true }));
   // Reached from the home page and refreshed, Back only changes the address.
   addEventListener("popstate", () => {
     if (!location.pathname.startsWith("/audited-discovery")) location.reload();
