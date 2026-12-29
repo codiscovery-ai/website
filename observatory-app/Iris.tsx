@@ -154,7 +154,7 @@ export default function Iris({ leave }: { leave: () => void }) {
     </button>
   );
   const read = (
-    <a className="next" href="/audited-discovery/">
+    <a className="next" href="/audited-discovery/#research" target="_top">
       Read the research <ArrowRight />
     </a>
   );
@@ -185,7 +185,16 @@ export default function Iris({ leave }: { leave: () => void }) {
     [
       "The Iris",
       "Test enough ideas and some will look real by luck. See how to sort them out.",
-      act("Begin", () => to(1)),
+      <>
+        {act("Begin", () => to(1))}
+        <a
+          className="next plain"
+          href="/audited-discovery/#research"
+          target="_top"
+        >
+          Go straight to the research
+        </a>
+      </>,
     ],
     seen.length
       ? [
@@ -285,6 +294,11 @@ export default function Iris({ leave }: { leave: () => void }) {
         <button onClick={leave}>
           <ArrowLeft /> CoDiscovery
         </button>
+        {!step && (
+          <a href="/audited-discovery/#research" target="_top">
+            Controlling False Discoveries via Auditing Scientific Agents
+          </a>
+        )}
       </header>
       <section
         key={beat}
@@ -330,7 +344,11 @@ export default function Iris({ leave }: { leave: () => void }) {
             ))}
           </ol>
         )}
-        {step < 11 && <a href="/audited-discovery/">Skip to the research</a>}
+        {step > 0 && step < 11 && (
+          <a href="/audited-discovery/#research" target="_top">
+            Skip to the research
+          </a>
+        )}
       </footer>
     </main>
   );

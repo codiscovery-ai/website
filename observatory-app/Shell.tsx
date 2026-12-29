@@ -1,5 +1,5 @@
-import { startTransition, Suspense, useState, useEffect, useRef } from "react";
-import { X, ArrowLeft, ArrowRight } from "lucide-react";
+import { Suspense, useState, useEffect, useRef } from "react";
+import { X, ArrowRight } from "lucide-react";
 import { Backdrop, flight } from "./Backdrop";
 import { projects } from "./catalog";
 export function Poster() {
@@ -16,7 +16,7 @@ export function Poster() {
         alt="A maple iris, half open, with an orange tab on its ring"
       />
       <p>
-        <a href="/audited-discovery/">Read the research</a>
+        <a href="/audited-discovery/#research">Read the research</a>
       </p>
     </article>
   );
@@ -70,9 +70,12 @@ function Page({ path }: { path: string }) {
           entry.current?.focus({ preventScroll: true }),
         );
     }
+    const rest = () => setZoom(false);
     addEventListener("popstate", back);
+    addEventListener("pageshow", rest);
     return () => {
       removeEventListener("popstate", back);
+      removeEventListener("pageshow", rest);
       clearTimeout(timer.current);
     };
   }, []);
@@ -81,21 +84,13 @@ function Page({ path }: { path: string }) {
       ? active.name + " · CoDiscovery"
       : "CoDiscovery.ai | Open-Ended Scientific Discovery with LLM Agents";
   }, [active]);
-  function enter(slug: string) {
+  function enter(href: string) {
     if (zoom) return;
     changeView(false);
     setZoom(true);
     import("./Iris");
     timer.current = window.setTimeout(
-      () => {
-        const path = "/observatory/" + slug + "/";
-        history.pushState({ fromRoom: true }, "", path);
-        startTransition(() => {
-          setRoute(path);
-          setZoom(false);
-        });
-        window.scrollTo(0, 0);
-      },
+      () => location.assign(href),
       matchMedia("(prefers-reduced-motion: reduce)").matches
         ? 0
         : document.querySelector(".rendered")
@@ -104,8 +99,8 @@ function Page({ path }: { path: string }) {
     );
   }
   function leave() {
-    if (history.state?.fromRoom) {
-      history.back();
+    if (top !== self) {
+      top!.location.href = "/";
       return;
     }
     history.pushState({}, "", "/");
@@ -147,26 +142,18 @@ function Page({ path }: { path: string }) {
             <p>{about}</p>
             <small>{venue}</small>
             <nav>
-              {play && (
-                <a
-                  className="next"
-                  ref={entry}
-                  href={"/observatory/" + play.slug + "/"}
-                  onClick={(e) => {
-                    if (e.ctrlKey || e.metaKey) return;
-                    e.preventDefault();
-                    enter(play.slug);
-                  }}
-                >
-                  Try {name} <ArrowRight />
-                </a>
-              )}
               <a
-                className="quiet"
+                className="next"
+                ref={play && entry}
                 href={href}
-                aria-label={"Read the research: " + title}
+                aria-label={"View project: " + title}
+                onClick={(e) => {
+                  if (!play || e.ctrlKey || e.metaKey || e.shiftKey) return;
+                  e.preventDefault();
+                  enter(href);
+                }}
               >
-                Read the research
+                View project <ArrowRight />
               </a>
             </nav>
           </article>

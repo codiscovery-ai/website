@@ -115,8 +115,10 @@ try {
         await p.keyboard.press("Escape");
         await p.waitForSelector(".room:not(.orbit)");
       }
-      await p.getByRole("link", { name: "Try The Iris" }).focus();
+      await p.getByRole("link", { name: "View project: Audited" }).focus();
       await p.keyboard.press("Enter");
+      await p.locator("#iris").waitFor();
+      await p.goto("https://preview.local/observatory/iris/");
       await p.title_("The Iris");
       await p.waitForSelector(".iris canvas");
       await p.shot("0");
@@ -177,6 +179,50 @@ try {
       await p.close();
     }),
   );
+
+  for (const [width, height] of sizes) {
+    const p = await open(width, height);
+    await p.goto("https://preview.local/audited-discovery/");
+    await p
+      .frameLocator("#iris")
+      .getByRole("link", { name: "Go straight to the research" })
+      .click();
+    await p.title_("Controlling False Discoveries");
+    for (const [i, part] of [
+      "#title",
+      "#paradigms figure",
+      "#method .text > div:last-child",
+      "#evaluation .scene",
+      "#data .text > div:last-child",
+      "#results table",
+      "#cite",
+    ].entries()) {
+      await p.locator(part).evaluate((e) => e.scrollIntoView());
+      await p.waitForTimeout(1500);
+      await p.screenshot({
+        path: shots + "/check_" + width + "x" + height + "_paper" + i + ".png",
+      });
+      const out = await p
+        .locator("h1, h2, h3, p, figcaption, nav a, th, td, dd, pre")
+        .evaluateAll((all) =>
+          all
+            .filter((e) => {
+              const box = e.getBoundingClientRect();
+              return (
+                e.checkVisibility({ opacityProperty: true }) &&
+                box.bottom > 0 &&
+                box.top < innerHeight &&
+                (box.left < 0 || box.right > innerWidth)
+              );
+            })
+            .map((e) => e.textContent),
+        );
+      assert.deepEqual(out, [], part + " overflows at " + width);
+    }
+    assert.deepEqual(p.errors, []);
+    console.log("passed paper", width, height);
+    await p.close();
+  }
 
   const p = await open(800, 520, { reducedMotion: "no-preference" });
   const canvas = p.locator(".iris canvas"),
@@ -275,8 +321,6 @@ try {
   await p.title_("It lights up");
   await p.press_("Pour in the rest");
   await still();
-  await p.goto("https://preview.local/audited-discovery/");
-  await p.title_("Audited Discovery");
   assert.deepEqual(p.errors, []);
   console.log("passed pointer run");
   await p.close();

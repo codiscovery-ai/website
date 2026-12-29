@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Audited Discovery: Controlling False Discoveries via Auditing Scientific Agents</title>
+  <meta name="description" content="Audited discovery lets AI agents explore freely, then tests every candidate claim on withheld data under false discovery rate control.">
+  <link rel="canonical" href="https://codiscovery.ai/audited-discovery/">
+  <meta name="citation_title" content="Controlling False Discoveries via Auditing Scientific Agents">
+  <meta name="citation_author" content="Ziang Liu">
+  <meta name="citation_author" content="Ryan Ye">
+  <meta name="citation_author" content="Yuan Sui">
+  <meta name="citation_author" content="Lauren Hyoseo Yoon">
+  <meta name="citation_author" content="Adriane Otopalik">
+  <meta name="citation_author" content="Yisong Yue">
+  <meta name="citation_author" content="Kristin Branson">
+  <meta name="citation_author" content="Jennifer J. Sun">
+  <meta name="citation_publication_date" content="2026">
+</head>
+<body>
+<iframe id="iris" title="The Iris, an interactive introduction"></iframe>
+<script>
+  const root = document.documentElement, iris = document.getElementById("iris");
+  const closed = () => !location.hash;
+  if (performance.getEntriesByType("navigation")[0]?.type === "reload") history.replaceState(null, "", location.pathname + location.search);
+  function show() {
+    root.classList.toggle("shut", closed());
+    if (closed()) {
+      iris.src ||= "/observatory/iris/";
+      history.scrollRestoration = "manual";
+      scrollTo({ top: 0, behavior: "instant" });
+    } else document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: "instant" });
+  }
+  show();
+  addEventListener("hashchange", () => {
+    if (closed() === root.classList.contains("shut")) return;
+    if (document.startViewTransition) document.startViewTransition(show);
+    else show();
+  });
+</script>
+<header class="mast">
+  <a class="home" href="/">CoDiscovery<span>.ai</span></a>
+  <nav><a href="#paradigms">Overview</a><a href="#method">Method</a><a href="#evaluation">Evaluation</a><a href="#results">Results</a><a href="#cite">Citation</a></nav>
+</header>
+
+<main id="research">
+<section id="title">
+  <h1>Controlling False Discoveries via Auditing Scientific Agents</h1>
+  <p class="authors">Ziang&nbsp;Liu<sup>1</sup>, Ryan&nbsp;Ye<sup>1</sup>, Yuan&nbsp;Sui<sup>2</sup>, Lauren&nbsp;Hyoseo&nbsp;Yoon<sup>2</sup>, Adriane&nbsp;Otopalik<sup>3</sup>,<br> Yisong&nbsp;Yue<sup>2</sup>, Kristin&nbsp;Branson<sup>3</sup>, Jennifer&nbsp;J.&nbsp;Sun<sup>1</sup></p>
+  <ul class="places">
+    <li><img src="./logos/cornell.png" alt=""><span><sup>1</sup>Cornell University</span></li>
+    <li><img src="./logos/caltech.svg" alt=""><span><sup>2</sup>California Institute of Technology</span></li>
+    <li><img src="./logos/janelia.png" alt=""><span><sup>3</sup>HHMI Janelia Research Campus</span></li>
+  </ul>
+  <p class="links"><a href="https://arxiv.org/abs/2612.23740">Paper</a><a href="#cite">BibTeX</a></p>
+</section>
+
+<section id="tldr" class="row">
+  <h2>TL;DR</h2>
+  <div class="prose lead">
+    <p>AI agents can test hundreds of hypotheses on one dataset, and the same agent usually decides which results to report. Across five agent systems, 18–66% of the reported claims are false.</p>
+    <p>We propose <em>audited discovery</em>. The agent explores freely, and an independent audit tests its claims on data the agent has never seen and selects which ones to report. The average share of false claims falls from 48% to 0.5%.</p>
+  </div>
+</section>
+
+<section id="paradigms" class="row">
+  <h2>Two paradigms</h2>
+  <div class="prose">
+    <p>In <em>monolithic discovery</em>, one agent explores the data and also selects which claims to report. In <em>audited discovery</em>, the agent only explores. An independent audit selects, using data withheld from the agent.</p>
+  </div>
+  <figure class="full">
+    <div class="panel" id="monolithic"><h3>Monolithic discovery</h3><div class="scene"></div></div>
+    <div class="panel" id="audited"><h3>Audited discovery</h3><div class="scene"></div></div>
+    <figcaption><b>Figure 1.</b> Each block is a claim. The shares of false claims are averages over five agent systems. <span class="key"><i></i>True <i class="bad"></i>False</span></figcaption>
+  </figure>
+</section>
+
+<section id="method" class="row walk">
+  <h2>Method</h2>
+  <div class="text">
+    <div><p>We split the data in two. The agent sees only the exploration split. The other part, the holdout, goes to the audit.</p></div>
+    <div><p>The agent explores freely, with any method and any number of analyses. It then registers a fixed list of candidate claims.</p></div>
+    <div><p>The audit tests each candidate once on the holdout. Each test gives a <span class="whole"><i>p</i>-value</span>: how likely a result this strong would be if the claim were false.</p></div>
+    <div><p>The audit ranks the claims from the smallest <span class="whole"><i>p</i>-value</span> to the largest. The Benjamini–Yekutieli (BY) procedure gives each rank its own limit. The limit rises with rank, because a longer report can include more false claims at the same rate.</p><p>It reports every claim up to the last one within its limit. With valid tests, this bounds the false discovery rate (FDR), the expected share of reported claims that are false.</p></div>
+  </div>
+  <figure>
+    <div class="scene"></div>
+    <figcaption><b>Figure 2.</b> The audited discovery protocol.</figcaption>
+  </figure>
+</section>
+
+<section id="evaluation" class="row">
+  <h2>Evaluation</h2>
+  <div class="prose">
+    <p>In real data, no one knows for certain which claims are true. We build datasets in which we do know, starting from four real sources and from simulation.</p>
+    <figure>
+    <div class="scene"></div>
+    <figcaption><b>Figure 3.</b> Data sources. We evaluate in 13 settings, or ways of building a dataset: five simulated, and two for each real source.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="data" class="row walk">
+  <h3>How we build a dataset</h3>
+  <div class="text">
+    <div><p>Here is one example, from a national health survey. Each row is one adult, and each column is something measured about them.</p></div>
+    <div><p>We cut the table into parts and shuffle each part between people. Every value is still real, and columns in the same part stay related.</p><p>Columns in different parts are now unrelated. A person’s waist circumference says nothing about their cholesterol.</p></div>
+    <div><p>Then we plant a relationship. We add a column for triglycerides, a fat in the blood, and make it depend on total cholesterol, but only for people told by a doctor that they are overweight.</p></div>
+    <div><h3>How we grade a claim</h3><p>The agent sees only the table. In one run, Claude Code (Opus) reported that triglycerides are related to total cholesterol and to waist circumference, each among some of the people.</p></div>
+    <div><p>We made the table, so we can grade both claims. The relationship with total cholesterol was planted, so the first is true.</p><p>Waist circumference was shuffled separately, so the second is false. It appeared by chance.</p></div>
+  </div>
+  <figure>
+    <div class="scene"></div>
+    <figcaption><b>Figure 4.</b> An example dataset built from the health data, showing five of its 50 columns. Each color is one adult in the survey. Globulin, a protein in the blood, is another of the columns. <span class="key"><i></i>True <i class="bad"></i>False</span></figcaption>
+  </figure>
+</section>
+
+<section id="results" class="row">
+  <h2>Results</h2>
+  <div class="prose">
+    <p>We run five agent systems. They find 37–105 true candidates per run, but 18–66% of the claims they report are false. On the same candidate lists, the audit lowers the mean FDR from 48% to 0.5%.</p>
+    <p>ShinkaEvolve reports 63% more true discoveries with the audit, and the other four agents report 5.5–35% fewer.</p>
+  </div>
+  <figure class="full">
+    <table>
+      <thead><tr><td></td><th scope="col"><span>Monolithic discovery</span><small>Claims reported per run</small></th><th scope="col">FDR</th><th scope="col">Audited discovery<small>Claims reported per run</small></th><th scope="col">FDR</th></tr></thead>
+      <tbody>
+      <tr><th scope="row">Claude Code<small>Opus 5.5</small></th><td><span class="sum" style="--t: 78; --f: 12"><i></i><i></i></span></td><td>18%</td><td><span class="sum" style="--t: 72; --f: 0.2"><i></i></span></td><td>0.5%</td></tr>
+      <tr><th scope="row">Claude Code<small>Sonnet 5</small></th><td><span class="sum" style="--t: 63; --f: 43"><i></i><i></i></span></td><td>45%</td><td><span class="sum" style="--t: 55; --f: 0.1"><i></i></span></td><td>0.5%</td></tr>
+      <tr><th scope="row">Antigravity<small>Gemini 3.8 Flash</small></th><td><span class="sum" style="--t: 64; --f: 118"><i></i><i></i></span></td><td>64%</td><td><span class="sum" style="--t: 41; --f: 0.1"><i></i></span></td><td>0.6%</td></tr>
+      <tr><th scope="row">ShinkaEvolve<small>GPT-5.4-mini</small></th><td><span class="sum" style="--t: 22; --f: 28"><i></i><i></i></span></td><td>45%</td><td><span class="sum" style="--t: 36; --f: 0.1"><i></i></span></td><td>0.5%</td></tr>
+      <tr><th scope="row">AutoDiscovery<small>GPT-5.4-mini</small></th><td><span class="sum" style="--t: 19; --f: 26"><i></i><i></i></span></td><td>66%</td><td><span class="sum" style="--t: 14; --f: 0.1"><i></i></span></td><td>0.4%</td></tr>
+      </tbody>
+      <tfoot aria-hidden="true"><tr><td></td><td><span class="ticks"><i style="--v: 0">0</i><i style="--v: 50">50</i><i style="--v: 100">100</i><i style="--v: 150">150</i></span></td><td></td><td><span class="ticks"><i style="--v: 0">0</i><i style="--v: 50">50</i><i style="--v: 100">100</i><i style="--v: 150">150</i></span></td><td></td></tr></tfoot>
+    </table>
+    <figcaption><b>Figure 5.</b> Claims reported per run and their FDR, averaged over runs. <span class="key"><i></i>True <i class="bad"></i>False</span></figcaption>
+  </figure>
+</section>
+
+<section id="self" class="row">
+  <h3>Can the agent audit itself?</h3>
+  <div class="prose">
+    <p>We let Claude Code (Opus) read the holdout and run the checks itself. It picks the claims that look best on the holdout, and its FDR rises from 25% to 72%. Given the audit’s procedure as well, it still reaches 39%, because its tests treat repeated measurements of the same subject as independent.</p>
+    <p>POPPER, an agent that designs its own validation tests, also reaches 39%. The audit stays below 1%.</p>
+    <figure>
+      <h4>Claude Code (Opus) on three datasets</h4>
+      <dl class="bars">
+      <dt>Agent’s own report</dt><dd style="--v: 25"><i></i>25%</dd>
+      <dt>Agent given the holdout</dt><dd style="--v: 72"><i></i>72%</dd>
+      <dt>Agent given the holdout and the procedure</dt><dd style="--v: 39"><i></i>39%</dd>
+      <dt>Audit</dt><dd style="--v: 0.5"><i></i>below 1%</dd>
+      </dl>
+      <h4>All 13 settings</h4>
+      <dl class="bars">
+      <dt>POPPER with e-BH</dt><dd style="--v: 39"><i></i>39%</dd>
+      <dt>Audit with e-BH</dt><dd style="--v: 0.4"><i></i>0.4%</dd>
+      </dl>
+      <figcaption><b>Figure 6.</b> FDR on candidates from Claude Code (Opus). e-BH is another procedure that controls the FDR.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="experts" class="row">
+  <h3>Do experts agree with the audit?</h3>
+  <div class="prose">
+    <p>Three neuroscientists rated 110 claims about fruit fly behavior without seeing any holdout result. They believed more of the claims that the audit retained.</p>
+    <figure>
+      <h4>Believed by the experts</h4>
+      <dl class="bars">
+      <dt>Passed a single test only</dt><dd class="plain" style="--v: 21"><i></i>21%</dd>
+      <dt>Retained by the audit</dt><dd class="kept" style="--v: 57"><i></i>57%</dd>
+      </dl>
+      <h4>Replicated on reserve data</h4>
+      <dl class="bars">
+      <dt>Passed a single test only</dt><dd class="plain" style="--v: 51"><i></i>51%</dd>
+      <dt>Retained by the audit</dt><dd class="kept" style="--v: 84"><i></i>84%</dd>
+      </dl>
+      <figcaption><b>Figure 7.</b> Share of claims in each set. Claims in the first set pass a holdout test but not the audit’s FDR threshold. Reserve data are a third part of the data that neither the agent nor the audit used.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="conclusion" class="row">
+  <h2>Takeaway</h2>
+  <div class="prose lead">
+    <p>Agents can explore widely when an independent audit decides what is reported. Audited discovery works with any agent. It needs a fixed list of candidate claims and data that the agent has not seen. With valid tests, the expected share of false claims stays controlled however the agent explored.</p>
+  </div>
+</section>
+
+<section id="cite" class="row">
+  <h2>Citation</h2>
+  <div class="prose">
+    <pre>@article{liu2026controlling,
+  title={Controlling False Discoveries via Auditing Scientific Agents},
+  author={Ziang Liu and Ryan Ye and Yuan Sui and Lauren Hyoseo Yoon and
+          Adriane Otopalik and Yisong Yue and Kristin Branson and
+          Jennifer J. Sun},
+  journal={arXiv preprint arXiv:2612.23740},
+  year={2026}
+}</pre>
+    <p class="links"><button>Copy BibTeX</button></p>
+  </div>
+</section>
+</main>
+<script type="module" src="./main.ts"></script>
+</body>
+</html>
