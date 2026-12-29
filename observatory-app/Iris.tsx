@@ -31,6 +31,17 @@ const all = world(),
   limit = passes(two, 0.05, true),
   shining = passes(two, 0.05, false);
 
+const research = {
+  href: "/audited-discovery/#research",
+  target: "_top",
+  // Reached from the home page, the address is already the paper's, and a link
+  // that adds only a hash would not load it.
+  onClick() {
+    if (top === self)
+      history.replaceState(history.state, "", "/observatory/iris/");
+  },
+};
+
 export default function Iris({ leave }: { leave: () => void }) {
   // 0 arrive, 1 one sphere, 2 all of them, 3 open, 4 daylight,
   // 5 a second lamp, 6 open, 7 daylight,
@@ -154,7 +165,7 @@ export default function Iris({ leave }: { leave: () => void }) {
     </button>
   );
   const read = (
-    <a className="next" href="/audited-discovery/#research" target="_top">
+    <a className="next" {...research}>
       Read the research <ArrowRight />
     </a>
   );
@@ -187,11 +198,7 @@ export default function Iris({ leave }: { leave: () => void }) {
       "Test enough ideas and some will look real by luck. See how to sort them out.",
       <>
         {act("Begin", () => to(1))}
-        <a
-          className="next plain"
-          href="/audited-discovery/#research"
-          target="_top"
-        >
+        <a className="next plain" {...research}>
           Go straight to the research
         </a>
       </>,
@@ -295,7 +302,7 @@ export default function Iris({ leave }: { leave: () => void }) {
           <ArrowLeft /> CoDiscovery
         </button>
         {!step && (
-          <a href="/audited-discovery/#research" target="_top">
+          <a {...research}>
             Controlling False Discoveries via Auditing Scientific Agents
           </a>
         )}
@@ -344,11 +351,7 @@ export default function Iris({ leave }: { leave: () => void }) {
             ))}
           </ol>
         )}
-        {step > 0 && step < 11 && (
-          <a href="/audited-discovery/#research" target="_top">
-            Skip to the research
-          </a>
-        )}
+        {step > 0 && step < 11 && <a {...research}>Skip to the research</a>}
       </footer>
     </main>
   );

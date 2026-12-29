@@ -553,6 +553,15 @@ input[type="range"]::-moz-range-thumb {
 }
 
 /* Static fallback */
+@view-transition {
+  navigation: auto;
+}
+/* Only for readers without scripts. */
+@media (scripting: enabled) {
+  .poster {
+    visibility: hidden;
+  }
+}
 .poster {
   max-width: 44rem;
   margin: auto;

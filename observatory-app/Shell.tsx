@@ -1,4 +1,4 @@
-import { Suspense, useState, useEffect, useRef } from "react";
+import { startTransition, Suspense, useState, useEffect, useRef } from "react";
 import { X, ArrowRight } from "lucide-react";
 import { Backdrop, flight } from "./Backdrop";
 import { projects } from "./catalog";
@@ -55,7 +55,10 @@ function Page({ path }: { path: string }) {
     window.addEventListener("keydown", escape);
     return () => window.removeEventListener("keydown", escape);
   }, [orbit]);
-  const active = projects.find((p) => p.play?.slug === route.split("/")[2]);
+  const active = projects.find(
+    ({ play, href }) =>
+      play && [href, "/observatory/" + play.slug + "/"].includes(route),
+  );
   const Instrument = active?.play?.Instrument;
   const entry = useRef<HTMLAnchorElement>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -70,12 +73,9 @@ function Page({ path }: { path: string }) {
           entry.current?.focus({ preventScroll: true }),
         );
     }
-    const rest = () => setZoom(false);
     addEventListener("popstate", back);
-    addEventListener("pageshow", rest);
     return () => {
       removeEventListener("popstate", back);
-      removeEventListener("pageshow", rest);
       clearTimeout(timer.current);
     };
   }, []);
@@ -90,7 +90,14 @@ function Page({ path }: { path: string }) {
     setZoom(true);
     import("./Iris");
     timer.current = window.setTimeout(
-      () => location.assign(href),
+      () => {
+        history.pushState({ fromRoom: true }, "", href);
+        startTransition(() => {
+          setRoute(href);
+          setZoom(false);
+        });
+        window.scrollTo(0, 0);
+      },
       matchMedia("(prefers-reduced-motion: reduce)").matches
         ? 0
         : document.querySelector(".rendered")
@@ -101,6 +108,10 @@ function Page({ path }: { path: string }) {
   function leave() {
     if (top !== self) {
       top!.location.href = "/";
+      return;
+    }
+    if (history.state?.fromRoom) {
+      history.back();
       return;
     }
     history.pushState({}, "", "/");

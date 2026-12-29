@@ -117,9 +117,9 @@ try {
       }
       await p.getByRole("link", { name: "View project: Audited" }).focus();
       await p.keyboard.press("Enter");
-      await p.locator("#iris").waitFor();
-      await p.goto("https://preview.local/observatory/iris/");
       await p.title_("The Iris");
+      assert.ok(p.url().endsWith("/audited-discovery/"));
+      assert.equal(await p.locator("#iris").count(), 0, "the zoom reloads");
       await p.waitForSelector(".iris canvas");
       await p.shot("0");
       await p.press_("Begin");

@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Audited Discovery: Controlling False Discoveries via Auditing Scientific Agents</title>
   <meta name="description" content="Audited discovery lets AI agents explore freely, then tests every candidate claim on withheld data under false discovery rate control.">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="../node_modules/@fontsource-variable/newsreader/files/newsreader-latin-opsz-normal.woff2">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="../node_modules/@fontsource-variable/hanken-grotesk/files/hanken-grotesk-latin-wght-normal.woff2">
   <link rel="canonical" href="https://codiscovery.ai/audited-discovery/">
   <meta name="citation_title" content="Controlling False Discoveries via Auditing Scientific Agents">
   <meta name="citation_author" content="Ziang Liu">
@@ -32,6 +34,10 @@
     } else document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: "instant" });
   }
   show();
+  // Reached from the home page and refreshed, Back only changes the address.
+  addEventListener("popstate", () => {
+    if (!location.pathname.startsWith("/audited-discovery")) location.reload();
+  });
   addEventListener("hashchange", () => {
     if (closed() === root.classList.contains("shut")) return;
     if (document.startViewTransition) document.startViewTransition(show);

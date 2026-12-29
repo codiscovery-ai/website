@@ -33,6 +33,7 @@ sup { font-size: 0.65em; line-height: 0; }
 .shut { overflow: hidden; }
 .shut body > :not(#iris) { visibility: hidden; }
 :root:not(.shut) #iris { display: none; }
+@view-transition { navigation: auto; }
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; transform-origin: 50% 38%; }
 :root:not(.shut)::view-transition-old(root) { animation: through 1.1s cubic-bezier(0.6, 0, 0.3, 1) both; }
 :root:not(.shut)::view-transition-new(root) { animation: open 1.1s cubic-bezier(0.6, 0, 0.3, 1) both; }
