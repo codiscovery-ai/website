@@ -77,6 +77,9 @@ function Page({ path }: { path: string }) {
     document.title = active
       ? active.name + " · CoDiscovery"
       : "CoDiscovery.ai | Open-Ended Scientific Discovery with LLM Agents";
+    document.querySelector<HTMLLinkElement>('link[rel="icon"]')!.href = active
+      ? "/iris.png"
+      : "/home.svg";
   }, [active]);
   function enter(href: string) {
     if (zoom) return;
