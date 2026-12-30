@@ -42,7 +42,7 @@ function Page({ path }: { path: string }) {
   }
   useEffect(() => {
     if (
-      !path.split("/")[2] &&
+      path === "/" &&
       new URLSearchParams(location.search).get("view") === "model"
     )
       orbitMode(true);
@@ -56,17 +56,16 @@ function Page({ path }: { path: string }) {
     return () => window.removeEventListener("keydown", escape);
   }, [orbit]);
   const active = projects.find(
-    ({ play, href }) =>
-      play && [href, "/observatory/" + play.slug + "/"].includes(route),
+    ({ play, href }) => play && route.startsWith(href),
   );
-  const Instrument = active?.play?.Instrument;
+  const Instrument = active?.play;
   const entry = useRef<HTMLAnchorElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   useEffect(() => {
     function back() {
       setZoom("");
       setRoute(location.pathname);
-      if (!location.pathname.split("/")[2])
+      if (location.pathname === "/")
         requestAnimationFrame(() =>
           entry.current?.focus({ preventScroll: true }),
         );

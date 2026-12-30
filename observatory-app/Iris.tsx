@@ -31,16 +31,7 @@ const all = world(),
   limit = passes(two, 0.05, true),
   shining = passes(two, 0.05, false);
 
-const research = {
-  href: "/audited-discovery/#research",
-  target: "_top",
-  // Reached from the home page, the address is already the paper's, and a link
-  // that adds only a hash would not load it.
-  onClick() {
-    if (top === self)
-      history.replaceState(history.state, "", "/observatory/iris/");
-  },
-};
+const research = { href: "/audited-discovery/#research", target: "_top" };
 
 export default function Iris({ leave }: { leave: () => void }) {
   // 0 arrive, 1 one sphere, 2 all of them, 3 open, 4 daylight,

@@ -28,7 +28,7 @@
   function show() {
     root.classList.toggle("shut", closed());
     if (closed()) {
-      iris.src ||= "/observatory/iris/";
+      iris.src ||= "/audited-discovery/iris/";
       history.scrollRestoration = "manual";
       scrollTo({ top: 0, behavior: "instant" });
     } else document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: "instant" });

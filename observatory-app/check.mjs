@@ -22,7 +22,7 @@ async function open(width, height, options = {}) {
   });
   await page.route("https://preview.local/**", async (r) => {
     let path = new URL(r.request().url()).pathname;
-    if (path.endsWith("/")) path += "index.html";
+    if (!path.includes(".")) path = path.replace(/\/?$/, "/index.html");
     await r.fulfill({ path: "dist" + path }).catch(() => r.abort());
   });
   page.title_ = (name) => page.getByRole("heading", { name }).waitFor();
@@ -118,7 +118,7 @@ try {
       await p.getByRole("link", { name: "View project: Audited" }).focus();
       await p.keyboard.press("Enter");
       await p.title_("The Iris");
-      assert.ok(p.url().endsWith("/audited-discovery/"));
+      assert.ok(p.url().endsWith("/audited-discovery"));
       assert.equal(await p.locator("#iris").count(), 0, "the zoom reloads");
       await p.waitForSelector(".iris canvas");
       await p.shot("0");
@@ -174,6 +174,13 @@ try {
       await p.shot("9");
       await p.press_("CoDiscovery");
       await home();
+      await p.getByRole("link", { name: "View project: Audited" }).click();
+      await p
+        .getByRole("link", { name: "Go straight to the research" })
+        .click();
+      await p.title_("Controlling False Discoveries");
+      await p.goBack();
+      assert.match(p.url(), /\/audited-discovery\/?$/);
       assert.deepEqual(p.errors, []);
       console.log("passed", width, height);
       await p.close();
@@ -261,7 +268,7 @@ try {
   }
   const kept = async () =>
     parseInt(await p.locator(".count output").innerText(), 10);
-  await p.goto("https://preview.local/observatory/iris/");
+  await p.goto("https://preview.local/audited-discovery/iris/");
   await p.press_("Begin");
   await p.waitForTimeout(3000);
   await still();
@@ -332,7 +339,7 @@ try {
       return type === "webgl2" ? null : get.call(this, type, ...args);
     };
   });
-  await q.goto("https://preview.local/observatory/iris/");
+  await q.goto("https://preview.local/audited-discovery/iris/");
   await q.waitForSelector(".flat");
   await q.press_("Begin");
   await q.press_("Move it for me");

@@ -929,7 +929,7 @@ function makeCover(parent: T.Object3D, s: Shop) {
 
 export function buildModel(scene: T.Scene, light?: Uint8Array | null) {
   const s = workshop();
-  const root = group(scene, "The Observatory");
+  const root = group(scene, "Room");
   const room = group(root, "Collection");
   const { width, depth, height } = board;
   const platform = group(room, "Maple platform");
