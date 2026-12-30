@@ -10,7 +10,7 @@ import { renderToString } from "react-dom/server";
 await import("tsx/esm");
 const { Shell, Poster } = await import("./Shell.tsx");
 const template = readFileSync("dist/index.html", "utf8");
-for (const path of ["/", "/observatory/", "/observatory/iris/"]) {
+for (const path of ["/", "/audited-discovery/iris/"]) {
   const detail = path.includes("iris");
   const html = template.replace(
     '<div id="root"></div>',
@@ -27,7 +27,7 @@ for (const path of ["/", "/observatory/", "/observatory/iris/"]) {
             /<title>[^<]*<\/title>/,
             "<title>The Iris · CoDiscovery</title>",
           )
-          .replace('codiscovery.ai/"', 'codiscovery.ai/observatory/iris/"')
+          .replace('codiscovery.ai/"', 'codiscovery.ai/audited-discovery/"')
           .replace("collection.webp", "instrument.webp")
           .replace(
             "Research on open-ended scientific discovery with LLM agents.",

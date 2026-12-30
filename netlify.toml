@@ -1,4 +1,4 @@
-# Generate the Observatory and copy the existing static research pages.
+# Generate the home page and copy the existing static research pages.
 [build]
   publish = "observatory-app/dist"
   command = "cd observatory-app && npm ci && npm run build"
