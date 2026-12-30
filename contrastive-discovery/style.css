@@ -91,6 +91,11 @@ strong { font-weight: 600; }
 /* ---------- Hero ---------- */
 .hero { text-align: center; padding: 72px 0 40px; }
 
+.award { display: inline-flex; align-items: center; gap: 14px; margin-bottom: 30px; text-align: left; text-decoration: none; font-size: .95rem; line-height: 1.35; color: var(--muted); }
+.award svg { flex: none; width: 34px; overflow: visible; }
+.award strong { display: block; font: 600 1.3rem/1.2 var(--serif); color: var(--ink); }
+.award:hover strong { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; }
+
 .eyebrow {
   font-family: var(--mono);
   font-size: .8rem;
