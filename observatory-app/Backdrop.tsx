@@ -40,6 +40,7 @@ export function Backdrop({
         if (!active) return;
         api.current = showRoom(ref.current!, stage.current!, lost);
         set(true);
+        import("./Iris"); // ready before the flight to it
       })
       .catch(lost);
     return () => {

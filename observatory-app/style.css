@@ -143,6 +143,10 @@ h3 {
 .iris .mast {
   font: 400 clamp(1.1rem, min(1.9vw, 3.6svh), 2rem)/1 var(--serif);
 }
+.iris .mast a {
+  font-size: 0.8em;
+  text-decoration: none;
+}
 
 .room {
   min-height: 100svh;
@@ -234,27 +238,18 @@ h3 {
   align-items: center;
   min-height: 2.8em;
 }
-.projects .quiet {
-  position: relative;
-}
 .projects .next {
   padding: 0 1.1em;
   font-size: 1em;
 }
-/* The first link also covers the object it belongs to. */
-.projects nav a:first-child {
-  position: static;
-}
-.projects nav a:first-child::after {
+/* The link also covers the object it belongs to. */
+.projects nav a::after {
   content: "";
   position: absolute;
   inset: 0;
 }
-.projects article:nth-child(-n + 3) nav a:first-child::after {
+.projects article:nth-child(-n + 3) nav a::after {
   top: calc(var(--w) * -0.34);
-}
-.projects nav a + a {
-  z-index: 1;
 }
 .projects article:has(a:first-child:hover) h2 {
   color: var(--clay);
@@ -348,6 +343,11 @@ h3 {
   font-size: 1.1rem;
   font-weight: 500;
   text-decoration: none;
+}
+.next.plain {
+  border: 1px solid;
+  background: none;
+  color: var(--ink);
 }
 .next:not(:disabled):hover {
   background: var(--accent);
@@ -553,6 +553,15 @@ input[type="range"]::-moz-range-thumb {
 }
 
 /* Static fallback */
+@view-transition {
+  navigation: auto;
+}
+/* Only for readers without scripts. */
+@media (scripting: enabled) {
+  .poster {
+    visibility: hidden;
+  }
+}
 .poster {
   max-width: 44rem;
   margin: auto;

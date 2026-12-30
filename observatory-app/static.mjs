@@ -38,7 +38,6 @@ for (const path of ["/", "/observatory/", "/observatory/iris/"]) {
 }
 for (const file of [
   "AgentSSL",
-  "audited-discovery",
   "contrastive-discovery",
   "robots.txt",
   "sitemap.xml",

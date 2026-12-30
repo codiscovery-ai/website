@@ -144,7 +144,8 @@ function createStudio() {
   const sums = [0, 1].map(
     () => new T.WebGLRenderTarget(4, 4, { ...options, depthBuffer: false }),
   );
-  const quick = new T.WebGLRenderTarget(4, 4, { ...options, samples: 4 });
+  const quick = new T.WebGLRenderTarget(4, 4, { ...options, samples: 4 }),
+    over = quick.clone();
   let quality = 1,
     beat = 12,
     moved = 0;
@@ -174,19 +175,17 @@ function createStudio() {
   const develop = new T.ShaderMaterial({
     depthTest: false,
     depthWrite: false,
-    uniforms: { sum: { value: null }, dissolve: shared.dissolve },
+    uniforms: { sum: { value: null } },
     vertexShader: fullscreen,
     fragmentShader: `
  varying vec2 p;
  uniform sampler2D sum;
- uniform float dissolve;
  void main(){
- // Restore the edge contrast that averaging takes away, but not between the dots
- // of a dissolve, where it would bring out false colours.
+ // Restore the edge contrast that averaging takes away.
  vec2 e=1./vec2(textureSize(sum,0));
  vec3 c=texture2D(sum,p).rgb;
  vec3 near=(texture2D(sum,p+vec2(e.x,0.)).rgb+texture2D(sum,p-vec2(e.x,0.)).rgb+texture2D(sum,p+vec2(0.,e.y)).rgb+texture2D(sum,p-vec2(0.,e.y)).rgb)*.25;
- c=max(c+.55*smoothstep(.46,.5,abs(dissolve-.5))*(c-near),0.);
+ c=max(c+.55*(c-near),0.);
  c=mix(c,.72+.28*(1.-exp(-(c-.72)/.28)),step(.72,c));
  c=mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));
  float grain=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);
@@ -221,11 +220,10 @@ function createStudio() {
   const across = new T.Vector3(0, 1, 0).cross(sunDirection).normalize(),
     above = sunDirection.clone().cross(across);
   let shade = 0;
-  function aim(i: number) {
+  function aim(i: number, near = false) {
     key.intensity = shared.day.value;
     const r = i ? 0.013 * Math.sqrt((i + 0.5) / settled) : 0,
       a = i * 2.39996;
-    const near = shared.dissolve.value > 0.5;
     key.target.position.set(
       near ? -2.4 - 1.03 * shade : 0.1,
       0.4,
@@ -258,7 +256,7 @@ function createStudio() {
     eye.position.y += prism.side / Math.sqrt(12); // the middle of its triangle
     scene.add(eye);
     aim(0);
-    body.visible = backdrop.visible = false;
+    body.visible = backdrop.visible = model.close.visible = false;
     shared.spread.value = 0;
     scene.background = new T.Color(0.95, 0.93, 0.9);
     eye.update(renderer, scene);
@@ -311,35 +309,53 @@ function createStudio() {
     camera.lookAt(target);
     lens();
     camera.updateMatrixWorld();
-    const mixView = T.MathUtils.smoothstep(at, 0.3, 0.8);
+    const mixView = T.MathUtils.smoothstep(at, 0.2, 0.85);
     shared.dissolve.value = mixView;
-    model.room.visible = mixView < 1;
-    model.close.visible = mixView > 0;
     shade = T.MathUtils.smoothstep(at, 3, 5);
     if (!at && !model.glass.body.material.uniforms.room.value) look();
   }
   let count = 0,
     timer = 0;
-  function sampleFrame(still = true) {
+  // The room, or the bench that stands behind the iris close up.
+  function shoot(to: T.WebGLRenderTarget, i: number, close: boolean) {
+    model.room.visible = !close;
+    model.close.visible = close;
+    aim(i, close);
+    renderer.setRenderTarget(to);
+    renderer.clear();
+    renderer.render(scene, camera);
+  }
+  function sampleFrame(still = true, most = quality) {
     renderer.getDrawingBufferSize(size);
     if (single.width !== size.x || single.height !== size.y) {
       for (const t of [single, ...sums]) t.setSize(size.x, size.y);
       count = 0;
     }
     const i = count,
-      { x: w, y: h } = size;
+      { x: w, y: h } = size,
+      fade = shared.dissolve.value,
+      scale = Math.min(quality, most);
     shared.seed.value = i;
     lamp.shadow.needsUpdate = !i && lamp.intensity > 0.01;
-    aim(i);
     lens(
       i ? (((i * 0.7549) % 1) - 0.5) * (2 / w) : 0,
       i ? (((i * 0.5698) % 1) - 0.5) * (2 / h) : 0,
     );
-    const small = !i && !still && quality < 1;
-    if (small) quick.setSize(Math.round(w * quality), Math.round(h * quality));
-    renderer.setRenderTarget(small ? quick : single);
-    renderer.clear();
-    renderer.render(scene, camera);
+    const small = !i && !still && scale < 1,
+      shot = small ? quick : single;
+    if (small) quick.setSize(Math.round(w * scale), Math.round(h * scale));
+    shoot(shot, i, fade === 1);
+    if (fade > 0 && fade < 1) {
+      over.setSize(shot.width, shot.height);
+      shoot(over, i, true);
+      average.uniforms.sum.value = shot.texture;
+      average.uniforms.next.value = over.texture;
+      average.uniforms.weight.value = fade;
+      pass(average, sums[0]);
+      develop.uniforms.sum.value = sums[0].texture;
+      pass(develop, null);
+      return;
+    }
     if (small) {
       develop.uniforms.sum.value = quick.texture;
       pass(develop, null);
@@ -361,12 +377,18 @@ function createStudio() {
     if (performance.now() - moved > 70) sampleFrame();
     timer = requestAnimationFrame(refine);
   }
-  function render() {
+  function render(most?: number) {
     cancelAnimationFrame(timer);
     count = 0;
     moved = performance.now();
-    sampleFrame(false);
+    sampleFrame(false, most);
     timer = requestAnimationFrame(refine);
+  }
+  // Draw the close view once, unseen, so the flight there has nothing left to load.
+  function warm() {
+    pose(1);
+    shoot(over, 0, true);
+    pose(0);
   }
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) refine();
@@ -409,6 +431,7 @@ function createStudio() {
     shift,
     lens,
     render,
+    warm,
     pace,
     settle,
     fit,
@@ -440,7 +463,8 @@ export function showRoom(
   control.maxPolarAngle = Math.PI * 0.49;
   control.minDistance = 12;
   control.maxDistance = 90;
-  control.addEventListener("change", s.render);
+  const turned = () => s.render();
+  control.addEventListener("change", turned);
   function keyboard(e: KeyboardEvent) {
     if (
       document.querySelector("dialog[open]") ||
@@ -484,6 +508,7 @@ export function showRoom(
   const observer = new ResizeObserver(resize);
   observer.observe(host);
   resize();
+  s.warm();
   let raf = 0;
   return {
     orbit(on: boolean) {
@@ -511,6 +536,7 @@ export function showRoom(
       const from = stage.getBoundingClientRect().toJSON(),
         top = host.getBoundingClientRect().top,
         start = performance.now();
+      let last = start;
       stage.classList.add("arrived");
       const to = stage.getBoundingClientRect().toJSON();
       function flight(time: number) {
@@ -522,7 +548,10 @@ export function showRoom(
           top: mix("top") - top * t,
           width: mix("width"),
         });
-        s.render();
+        s.pace(time - last);
+        last = time;
+        // One pixel per point is sharp enough in motion.
+        s.render(1 / s.renderer.getPixelRatio());
         if (t < 1) raf = requestAnimationFrame(flight);
       }
       raf = requestAnimationFrame(flight);
@@ -531,7 +560,7 @@ export function showRoom(
       window.removeEventListener("keydown", keyboard);
       cancelAnimationFrame(raf);
       observer.disconnect();
-      control.removeEventListener("change", s.render);
+      control.removeEventListener("change", turned);
       control.dispose();
       canvas.removeEventListener("webglcontextlost", onFail);
       canvas.remove();
