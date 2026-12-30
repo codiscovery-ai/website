@@ -1,6 +1,6 @@
 import { startTransition, Suspense, useState, useEffect, useRef } from "react";
 import { X, ArrowRight } from "lucide-react";
-import { Backdrop, flight } from "./Backdrop";
+import { Backdrop } from "./Backdrop";
 import { projects } from "./catalog";
 export function Poster() {
   return (
@@ -31,7 +31,7 @@ export function Shell({ path }: { path: string }) {
 }
 function Page({ path }: { path: string }) {
   const [route, setRoute] = useState(path),
-    [zoom, setZoom] = useState(false),
+    [zoom, setZoom] = useState(""),
     [orbit, orbitMode] = useState(false);
   function changeView(value: boolean) {
     orbitMode(value);
@@ -62,11 +62,9 @@ function Page({ path }: { path: string }) {
   const Instrument = active?.play?.Instrument;
   const entry = useRef<HTMLAnchorElement>(null);
   const stage = useRef<HTMLDivElement>(null);
-  const timer = useRef(0);
   useEffect(() => {
     function back() {
-      clearTimeout(timer.current);
-      setZoom(false);
+      setZoom("");
       setRoute(location.pathname);
       if (!location.pathname.split("/")[2])
         requestAnimationFrame(() =>
@@ -74,10 +72,7 @@ function Page({ path }: { path: string }) {
         );
     }
     addEventListener("popstate", back);
-    return () => {
-      removeEventListener("popstate", back);
-      clearTimeout(timer.current);
-    };
+    return () => removeEventListener("popstate", back);
   }, []);
   useEffect(() => {
     document.title = active
@@ -87,23 +82,15 @@ function Page({ path }: { path: string }) {
   function enter(href: string) {
     if (zoom) return;
     changeView(false);
-    setZoom(true);
+    setZoom(href);
     import("./Iris");
-    timer.current = window.setTimeout(
-      () => {
-        history.pushState({ fromRoom: true }, "", href);
-        startTransition(() => {
-          setRoute(href);
-          setZoom(false);
-        });
-        window.scrollTo(0, 0);
-      },
-      matchMedia("(prefers-reduced-motion: reduce)").matches
-        ? 0
-        : document.querySelector(".rendered")
-          ? flight
-          : 250,
-    );
+  }
+  function arrive() {
+    history.pushState({ fromRoom: true }, "", zoom);
+    startTransition(() => {
+      setRoute(zoom);
+      setZoom("");
+    });
   }
   function leave() {
     if (top !== self) {
@@ -140,7 +127,8 @@ function Page({ path }: { path: string }) {
       <Backdrop
         stage={stage}
         orbit={orbit}
-        zoom={zoom}
+        zoom={!!zoom}
+        arrive={arrive}
         fail={() => changeView(false)}
       />
       <div ref={stage} className="stage" />

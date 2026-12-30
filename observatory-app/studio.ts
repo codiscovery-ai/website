@@ -145,7 +145,8 @@ function createStudio() {
     () => new T.WebGLRenderTarget(4, 4, { ...options, depthBuffer: false }),
   );
   const quick = new T.WebGLRenderTarget(4, 4, { ...options, samples: 4 }),
-    over = quick.clone();
+    // The room as it stood when the flight began.
+    sheet = new T.WebGLRenderTarget(4, 4, { depthBuffer: false });
   let quality = 1,
     beat = 12,
     moved = 0;
@@ -175,11 +176,18 @@ function createStudio() {
   const develop = new T.ShaderMaterial({
     depthTest: false,
     depthWrite: false,
-    uniforms: { sum: { value: null } },
+    uniforms: {
+      sum: { value: null },
+      sheet: { value: null as T.Texture | null },
+      place: { value: new T.Vector3(0, 0, 1) },
+      cover: { value: 0 },
+    },
     vertexShader: fullscreen,
     fragmentShader: `
  varying vec2 p;
- uniform sampler2D sum;
+ uniform sampler2D sum,sheet;
+ uniform vec3 place;
+ uniform float cover;
  void main(){
  // Restore the edge contrast that averaging takes away.
  vec2 e=1./vec2(textureSize(sum,0));
@@ -188,6 +196,7 @@ function createStudio() {
  c=max(c+.55*(c-near),0.);
  c=mix(c,.72+.28*(1.-exp(-(c-.72)/.28)),step(.72,c));
  c=mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));
+ if(cover>0.)c=mix(c,texture2D(sheet,place.xy+p*place.z).rgb,cover);
  float grain=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);
  gl_FragColor=vec4(c+(grain-.5)*.012,1.);
  }`,
@@ -219,7 +228,8 @@ function createStudio() {
   }
   const across = new T.Vector3(0, 1, 0).cross(sunDirection).normalize(),
     above = sunDirection.clone().cross(across);
-  let shade = 0;
+  let shade = 0,
+    near = false;
   function aim(i: number, near = false) {
     key.intensity = shared.day.value;
     const r = i ? 0.013 * Math.sqrt((i + 0.5) / settled) : 0,
@@ -257,6 +267,7 @@ function createStudio() {
     scene.add(eye);
     aim(0);
     body.visible = backdrop.visible = model.close.visible = false;
+    model.room.visible = true;
     shared.spread.value = 0;
     scene.background = new T.Color(0.95, 0.93, 0.9);
     eye.update(renderer, scene);
@@ -309,8 +320,9 @@ function createStudio() {
     camera.lookAt(target);
     lens();
     camera.updateMatrixWorld();
-    const mixView = T.MathUtils.smoothstep(at, 0.2, 0.85);
+    const mixView = T.MathUtils.smoothstep(at, 0.1, 0.75);
     shared.dissolve.value = mixView;
+    near = at > 0;
     shade = T.MathUtils.smoothstep(at, 3, 5);
     if (!at && !model.glass.body.material.uniforms.room.value) look();
   }
@@ -325,37 +337,24 @@ function createStudio() {
     renderer.clear();
     renderer.render(scene, camera);
   }
-  function sampleFrame(still = true, most = quality) {
+  function sampleFrame(still = true) {
     renderer.getDrawingBufferSize(size);
     if (single.width !== size.x || single.height !== size.y) {
       for (const t of [single, ...sums]) t.setSize(size.x, size.y);
       count = 0;
     }
     const i = count,
-      { x: w, y: h } = size,
-      fade = shared.dissolve.value,
-      scale = Math.min(quality, most);
+      { x: w, y: h } = size;
     shared.seed.value = i;
     lamp.shadow.needsUpdate = !i && lamp.intensity > 0.01;
     lens(
       i ? (((i * 0.7549) % 1) - 0.5) * (2 / w) : 0,
       i ? (((i * 0.5698) % 1) - 0.5) * (2 / h) : 0,
     );
-    const small = !i && !still && scale < 1,
+    const small = !i && !still && quality < 1,
       shot = small ? quick : single;
-    if (small) quick.setSize(Math.round(w * scale), Math.round(h * scale));
-    shoot(shot, i, fade === 1);
-    if (fade > 0 && fade < 1) {
-      over.setSize(shot.width, shot.height);
-      shoot(over, i, true);
-      average.uniforms.sum.value = shot.texture;
-      average.uniforms.next.value = over.texture;
-      average.uniforms.weight.value = fade;
-      pass(average, sums[0]);
-      develop.uniforms.sum.value = sums[0].texture;
-      pass(develop, null);
-      return;
-    }
+    if (small) quick.setSize(Math.round(w * quality), Math.round(h * quality));
+    shoot(shot, i, near);
     if (small) {
       develop.uniforms.sum.value = quick.texture;
       pass(develop, null);
@@ -377,18 +376,37 @@ function createStudio() {
     if (performance.now() - moved > 70) sampleFrame();
     timer = requestAnimationFrame(refine);
   }
-  function render(most?: number) {
+  function render() {
     cancelAnimationFrame(timer);
     count = 0;
     moved = performance.now();
-    sampleFrame(false, most);
+    sampleFrame(false);
     timer = requestAnimationFrame(refine);
   }
-  // Draw the close view once, unseen, so the flight there has nothing left to load.
-  function warm() {
-    pose(1);
-    shoot(over, 0, true);
-    pose(0);
+  // Where the iris stands on the screen, and how large.
+  function spot() {
+    camera.updateMatrixWorld();
+    const at = model.iris.hoop.getWorldPosition(new T.Vector3()),
+      top = at.clone().add(camera.up).project(camera);
+    at.project(camera);
+    return { x: (at.x + 1) / 2, y: (at.y + 1) / 2, size: top.y - at.y };
+  }
+  // Keep a picture of the room. The flight enlarges it over the close view and
+  // fades it, so only the iris is drawn while the camera moves.
+  let left = { x: 0, y: 0, size: 1 };
+  function hold() {
+    renderer.getDrawingBufferSize(size);
+    sheet.setSize(size.x, size.y);
+    develop.uniforms.sheet.value = null;
+    pass(develop, sheet);
+    develop.uniforms.sheet.value = sheet.texture;
+    left = spot();
+  }
+  function cover(amount: number) {
+    const now = spot(),
+      z = left.size / now.size;
+    develop.uniforms.cover.value = amount;
+    develop.uniforms.place.value.set(left.x - now.x * z, left.y - now.y * z, z);
   }
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) refine();
@@ -402,13 +420,14 @@ function createStudio() {
     host: HTMLElement,
     inner?: { left: number; top: number; width: number } | null,
   ) {
-    const W = Math.max(1, host.clientWidth),
-      H = Math.max(1, host.clientHeight);
-    const ratio = Math.min(2, devicePixelRatio, Math.sqrt(8.3e6 / (W * H)));
     renderer.getSize(size);
+    // A canvas that is too tall stays so, because resizing it stalls the flight.
+    const W = Math.max(1, host.clientWidth),
+      H = Math.max(1, host.clientHeight, inner && size.x === W ? size.y : 0);
+    const ratio = Math.min(2, devicePixelRatio, Math.sqrt(8.3e6 / (W * H)));
     if (size.x !== W || size.y !== H || renderer.getPixelRatio() !== ratio) {
       renderer.setPixelRatio(ratio);
-      renderer.setSize(W, H, false);
+      renderer.setSize(W, H);
     }
     const outer = host.getBoundingClientRect();
     box = inner
@@ -431,7 +450,8 @@ function createStudio() {
     shift,
     lens,
     render,
-    warm,
+    hold,
+    cover,
     pace,
     settle,
     fit,
@@ -443,12 +463,19 @@ export function studio() {
     current = createStudio();
   return current;
 }
+// Draw the iris once, unseen, so that nothing is left to load on the way to it.
+export function warm() {
+  const s = studio();
+  s.pose(1);
+  s.render();
+  return s;
+}
 export function showRoom(
   host: HTMLElement,
   stage: HTMLElement,
   onFail: () => void,
 ) {
-  const s = studio(),
+  const s = warm(),
     canvas = s.renderer.domElement;
   host.append(canvas);
   s.pose(0);
@@ -508,7 +535,7 @@ export function showRoom(
   const observer = new ResizeObserver(resize);
   observer.observe(host);
   resize();
-  s.warm();
+  s.hold();
   let raf = 0;
   return {
     orbit(on: boolean) {
@@ -531,16 +558,19 @@ export function showRoom(
       }
       s.render();
     },
-    zoom(ms: number) {
+    zoom(ms: number, arrive: () => void) {
       control.enabled = false;
       const from = stage.getBoundingClientRect().toJSON(),
-        top = host.getBoundingClientRect().top,
-        start = performance.now();
-      let last = start;
+        top = host.getBoundingClientRect().top;
+      s.hold();
       stage.classList.add("arrived");
       const to = stage.getBoundingClientRect().toJSON();
+      let start = 0,
+        last = 0;
       function flight(time: number) {
-        const t = T.MathUtils.smootherstep(time - start, 0, ms),
+        start ||= time - 16;
+        const u = Math.min(1, (time - start) / ms),
+          t = 1 - (1 - u) ** 3 * (1 + 3 * u), // leaves quickly and lands gently
           mix = (key: string) => from[key] + (to[key] - from[key]) * t;
         s.pose(t);
         s.fit(host, {
@@ -548,17 +578,20 @@ export function showRoom(
           top: mix("top") - top * t,
           width: mix("width"),
         });
+        s.cover(1 - shared.dissolve.value);
         s.pace(time - last);
         last = time;
-        // One pixel per point is sharp enough in motion.
-        s.render(1 / s.renderer.getPixelRatio());
-        if (t < 1) raf = requestAnimationFrame(flight);
+        s.render();
+        if (u < 1) raf = requestAnimationFrame(flight);
+        else arrive();
       }
       raf = requestAnimationFrame(flight);
+      return () => cancelAnimationFrame(raf);
     },
     dispose() {
       window.removeEventListener("keydown", keyboard);
       cancelAnimationFrame(raf);
+      s.cover(0);
       observer.disconnect();
       control.removeEventListener("change", turned);
       control.dispose();

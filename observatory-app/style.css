@@ -143,9 +143,22 @@ h3 {
 .iris .mast {
   font: 400 clamp(1.1rem, min(1.9vw, 3.6svh), 2rem)/1 var(--serif);
 }
+.iris .mast {
+  justify-content: flex-start;
+  gap: 1.1em;
+  animation: rise 0.6s both;
+}
 .iris .mast a {
-  font-size: 0.8em;
+  padding-left: 1.3em;
+  border-left: 1px solid var(--edge);
+  font: 500 clamp(0.72rem, min(1vw, 1.9svh), 1rem)/1.4
+    var(--sans, "Hanken Grotesk Variable", Arial, sans-serif);
+  color: var(--soft);
   text-decoration: none;
+  white-space: nowrap;
+}
+.iris .mast a:hover {
+  color: var(--accent);
 }
 
 .room {
@@ -293,6 +306,8 @@ h3 {
   top: 38.5svh;
   width: min(150vw, 138svh);
   transform: translate(-66.85%, -50%);
+}
+.iris .stage {
   transition: width 0.8s cubic-bezier(0.3, 0, 0.2, 1);
 }
 .iris:has(.row) .stage {
@@ -660,6 +675,25 @@ input[type="range"]::-moz-range-thumb {
   }
   .tags .count b {
     font-size: 25px;
+  }
+}
+@media (max-width: 480px) {
+  .iris .mast {
+    gap: 0.7em;
+  }
+  .iris .mast a {
+    padding-left: 0.9em;
+  }
+  .opening {
+    bottom: 2.5svh;
+  }
+  .opening p {
+    font-size: min(1.1rem, 5vw);
+  }
+  .opening .act {
+    display: grid;
+    width: max-content;
+    margin: auto;
   }
 }
 /* Short landscape phones */
