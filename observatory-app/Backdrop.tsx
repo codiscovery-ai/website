@@ -7,7 +7,7 @@ import {
 } from "react";
 import type { showRoom } from "./studio";
 
-export const flight = 1000; // milliseconds from the room to one object
+const flight = 1100; // milliseconds from the room to one object
 
 // The live room. It fills the window, and the stage element says where the
 // reference frame sits so labels line up with the model.
@@ -15,11 +15,13 @@ export function Backdrop({
   stage,
   orbit,
   zoom,
+  arrive,
   fail,
 }: {
   stage: RefObject<HTMLDivElement | null>;
   orbit: boolean;
   zoom: boolean;
+  arrive: () => void;
   fail: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null),
@@ -27,8 +29,21 @@ export function Backdrop({
   const [available, set] = useState(false);
   // The next page takes over the same canvas as it mounts, so let go of it before that.
   useLayoutEffect(() => {
-    if (!ref.current!.clientWidth) return; // small screens show pictures instead
     let active = true;
+    if (!ref.current!.clientWidth) {
+      // Small screens show pictures instead, and get the iris ready meanwhile.
+      const timer = setTimeout(async () => {
+        const [{ warm }] = await Promise.all([
+          import("./studio"),
+          import("./Iris"),
+        ]);
+        if (active) warm();
+      }, 1000);
+      return () => {
+        active = false;
+        clearTimeout(timer);
+      };
+    }
     const lost = () => {
       if (active) {
         set(false);
@@ -53,13 +68,12 @@ export function Backdrop({
     if (available) api.current?.orbit(orbit);
   }, [orbit, available]);
   useEffect(() => {
-    if (
-      zoom &&
-      available &&
-      !matchMedia("(prefers-reduced-motion:reduce)").matches
-    )
-      api.current?.zoom(flight);
-  }, [zoom, available]);
+    if (!zoom) return;
+    const still = matchMedia("(prefers-reduced-motion:reduce)").matches;
+    if (api.current && !still) return api.current.zoom(flight, arrive);
+    const timer = setTimeout(arrive, still ? 0 : 250);
+    return () => clearTimeout(timer);
+  }, [zoom]);
   return (
     <div
       ref={ref}

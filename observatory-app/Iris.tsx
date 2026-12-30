@@ -303,7 +303,8 @@ export default function Iris({ leave }: { leave: () => void }) {
         </button>
         {!step && (
           <a {...research}>
-            Controlling False Discoveries via Auditing Scientific Agents
+            Controlling False Discoveries <br />
+            via Auditing Scientific Agents
           </a>
         )}
       </header>
