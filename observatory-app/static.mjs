@@ -28,6 +28,7 @@ for (const path of ["/", "/audited-discovery/iris/"]) {
             "<title>The Iris · CoDiscovery</title>",
           )
           .replace('codiscovery.ai/"', 'codiscovery.ai/audited-discovery/"')
+          .replace("/home.svg", "/iris.png")
           .replace("collection.webp", "instrument.webp")
           .replace(
             "Research on open-ended scientific discovery with LLM agents.",
