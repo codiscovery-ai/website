@@ -51,6 +51,10 @@ nav [aria-current] { box-shadow: 0 2px var(--ink); }
 
 #title { padding: 5.2rem var(--edge) 4.4rem; background: #f4eee4; }
 h1 { font-size: 4.5rem; line-height: 1.04; letter-spacing: -0.026em; }
+.award { display: inline-flex; align-items: center; gap: 0.9rem; margin-bottom: 2rem; text-decoration: none; font: 0.95rem/1.35 var(--sans); color: var(--soft); }
+.award svg { flex: none; width: 2.1rem; overflow: visible; }
+.award strong { display: block; font: 500 1.4rem/1.2 "Newsreader Variable", Georgia, serif; color: var(--ink); }
+.award:hover strong { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
 .authors { max-width: 56rem; margin-top: 1.8rem; font-size: 1.3rem; }
 .places { display: flex; gap: 3.4rem; margin-top: 2.4rem; padding: 0; list-style: none; font: 0.95rem var(--sans); color: var(--soft); }
 .places li { display: grid; grid-template-rows: 3rem auto; align-items: center; justify-items: start; gap: 0.7rem; }
